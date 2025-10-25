@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.13.35806.99
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsIn", "SportsIn\SportsIn.csproj", "{74D8A5F7-D25A-413B-AAA4-0231E926585C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsInPL", "SportsIn\SportsInPL.csproj", "{74D8A5F7-D25A-413B-AAA4-0231E926585C}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsInDAL", "SportsInDAL\SportsInDAL.csproj", "{32C09466-C342-4F47-AA97-83CCFC692624}"
 EndProject
