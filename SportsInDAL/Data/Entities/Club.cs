@@ -9,5 +9,6 @@ namespace SportsInDAL.Data.Entities
         public SportType[] SportType { get; set; } = null!;
         public AppUser ApplicationUser { get; set; } = null!;
         public string AppUserId { get; set; } = null!;
+        public virtual ICollection<ClubSportType> ClubSportTypes { get; set; } = new HashSet<ClubSportType>();
     }
 }
