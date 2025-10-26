@@ -204,6 +204,9 @@ namespace SportsInDAL.Data.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<string>("ProfilePicture")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
@@ -225,6 +228,27 @@ namespace SportsInDAL.Data.Migrations
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Certification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Certifications");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Club", b =>
@@ -254,6 +278,21 @@ namespace SportsInDAL.Data.Migrations
                     b.ToTable("Clubs");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.ClubSportType", b =>
+                {
+                    b.Property<int>("ClubId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SportTypeId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ClubId", "SportTypeId");
+
+                    b.HasIndex("SportTypeId");
+
+                    b.ToTable("ClubSportTypes");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Coach", b =>
                 {
                     b.Property<int>("CoachId")
@@ -265,9 +304,6 @@ namespace SportsInDAL.Data.Migrations
                     b.Property<string>("AppUserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
-
-                    b.PrimitiveCollection<string>("Certifications")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Club")
                         .HasColumnType("nvarchar(max)");
@@ -288,6 +324,21 @@ namespace SportsInDAL.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Coaches");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.CoachCertification", b =>
+                {
+                    b.Property<int>("CoachId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CertificationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("CoachId", "CertificationId");
+
+                    b.HasIndex("CertificationId");
+
+                    b.ToTable("CoachCertification");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Institute", b =>
@@ -383,6 +434,48 @@ namespace SportsInDAL.Data.Migrations
                     b.ToTable("Scouts");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.SportTypeEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SportTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "football"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "handball"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "basketball"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "voleyball"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "taekwondo"
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -434,6 +527,33 @@ namespace SportsInDAL.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.AppUser", b =>
+                {
+                    b.OwnsOne("SportsInDAL.Data.Entities.Name", "Name", b1 =>
+                        {
+                            b1.Property<string>("AppUserId")
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("FirstName")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("SecondName")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.HasKey("AppUserId");
+
+                            b1.ToTable("AspNetUsers");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AppUserId");
+                        });
+
+                    b.Navigation("Name")
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Club", b =>
                 {
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "ApplicationUser")
@@ -445,6 +565,25 @@ namespace SportsInDAL.Data.Migrations
                     b.Navigation("ApplicationUser");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.ClubSportType", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.Club", "Club")
+                        .WithMany("ClubSportTypes")
+                        .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SportsInDAL.Data.Entities.SportTypeEntity", "SportType")
+                        .WithMany("ClubSportTypes")
+                        .HasForeignKey("SportTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Club");
+
+                    b.Navigation("SportType");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Coach", b =>
                 {
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "ApplicationUser")
@@ -454,6 +593,25 @@ namespace SportsInDAL.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("ApplicationUser");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.CoachCertification", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.Certification", "Certification")
+                        .WithMany("CoachCertifications")
+                        .HasForeignKey("CertificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SportsInDAL.Data.Entities.Coach", "Coach")
+                        .WithMany("CoachCertifications")
+                        .HasForeignKey("CoachId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Certification");
+
+                    b.Navigation("Coach");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Institute", b =>
@@ -500,6 +658,26 @@ namespace SportsInDAL.Data.Migrations
                     b.Navigation("PlayerProfile");
 
                     b.Navigation("ScoutProfile");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Certification", b =>
+                {
+                    b.Navigation("CoachCertifications");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Club", b =>
+                {
+                    b.Navigation("ClubSportTypes");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Coach", b =>
+                {
+                    b.Navigation("CoachCertifications");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.SportTypeEntity", b =>
+                {
+                    b.Navigation("ClubSportTypes");
                 });
 #pragma warning restore 612, 618
         }
