@@ -1,6 +1,6 @@
-﻿using System.Collections.Generic;
-using System.Linq;
-using Microsoft.AspNetCore.Identity; // <-- لازم دي عشان IdentityResult
+﻿using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Identity;
+using SportsInDAL.Data.Entities; // <-- لازم دي عشان IdentityResult
 
 namespace SportsInBLL.DTOs // <-- اتأكد إن الـ Namespace صح
 {
@@ -9,7 +9,35 @@ namespace SportsInBLL.DTOs // <-- اتأكد إن الـ Namespace صح
     {
         public bool IsSuccess { get; set; }
         public string Message { get; set; } = string.Empty; // <-- قيمة افتراضية
+
+        //public IEnumerable<string>? Errors { get; set; }
+
+
+        // --- 1. البيانات اللي هتتملي في حالة اللوجين الناجح ---
+        // بنستخدم JsonIgnore عشان لو القيمة null متظهرش في الـ Response
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Token { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? UserId { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? UserType { get; set; } // (ده الـ Role)
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Email { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Name? Name { get; set; } // <-- لازم using SportsInDAL.Data.Entities
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? ExpiresAt { get; set; }
+
+        // --- 2. البيانات اللي هتتملي في حالة الفشل ---
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IEnumerable<string>? Errors { get; set; }
+
+
 
         // --- أهي دي الفانكشنز المساعدة ---
 
