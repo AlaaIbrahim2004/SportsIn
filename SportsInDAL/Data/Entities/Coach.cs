@@ -6,7 +6,7 @@ namespace SportsInDAL.Data.Entities
     {
         public int CoachId { get; set; }
         public string? Club { get; set; }
-        public string Specialist { get; set; } = null!;
+        public string ?Specialist { get; set; } 
         public int Experience_Years { get; set; }
         public virtual ICollection<CoachCertification> CoachCertifications { get; set; } = new HashSet<CoachCertification>();
         public SportType SportType { get; set; }

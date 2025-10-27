@@ -266,10 +266,6 @@ namespace SportsInDAL.Data.Migrations
                     b.Property<DateOnly>("Foundation_Date")
                         .HasColumnType("date");
 
-                    b.PrimitiveCollection<string>("SportType")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.HasKey("ClubId");
 
                     b.HasIndex("AppUserId")
@@ -312,7 +308,6 @@ namespace SportsInDAL.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Specialist")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("SportType")

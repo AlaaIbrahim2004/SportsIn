@@ -12,6 +12,8 @@ namespace SportsInDAL.Data.Configurations
                    .WithOne(u => u.CoachProfile)
                    .HasForeignKey<Coach>(c => c.AppUserId)
                    .IsRequired();
+            builder.Property(X => X.Specialist)
+                .IsRequired(false);
 
         }
     }
