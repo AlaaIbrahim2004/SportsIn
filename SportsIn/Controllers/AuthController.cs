@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SportsInBLL.DTOs; // <-- عشان الـ DTOs
 using SportsInBLL.Interfaces; // <-- عشان IAuthService
-using System.Threading.Tasks;
 
 namespace SportsInPL.Controllers
 {
@@ -83,5 +82,25 @@ namespace SportsInPL.Controllers
 
         // TODO: هنا هنعمل الـ Endpoint بتاع اللوجين ([HttpPost("login")])
         // وده اللي زميلك هيعمله (أو ممكن نعمله بعدين)
+
+        [HttpPost("login")]
+        // شيلنا ActionResult<T> عشان هنرجع يا Ok يا BadRequest
+        public async Task<IActionResult> Login([FromBody] LoginDto loginDto)
+        {
+            // 1. نادي الـ Service عادي
+            var response = await _authService.LoginAsync(loginDto);
+
+            // 2. بص جوه "الظرف"
+            if (!response.IsSuccess)
+            {
+                // 3. لو فشل، رجع Status 400 ومعاه الظرف (اللي فيه الأسباب)
+                // دي بالظبط زي ما الـ Register شغالة
+                return BadRequest(response);
+            }
+
+            // 4. لو نجح، رجع Status 200 ومعاه الظرف (اللي فيه التوكن)
+            return Ok(response);
+        }
+
     }
 }

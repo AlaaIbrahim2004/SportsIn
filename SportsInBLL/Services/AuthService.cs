@@ -1,14 +1,15 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore; // <--- مهم عشان الـ Include والـ ToListAsync
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
 using SportsInBLL.DTOs;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data;
-using SportsInDAL.Data.Entities;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Collections.Generic;
 using SportsInDAL.Data.DBContexts;
-using SportsInDAL.Data.Entities.Enums; // <--- مهم عشان الليستة
+using SportsInDAL.Data.Entities;
 
 namespace SportsInBLL.Services
 {
@@ -17,15 +18,18 @@ namespace SportsInBLL.Services
         private readonly UserManager<AppUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager; // (هنحتاجه للـ Roles)
         private readonly ApplicationDBContext _context;
+        private readonly IConfiguration _configuration;
 
         public AuthService(
             UserManager<AppUser> userManager,
             RoleManager<IdentityRole> roleManager, // (ضيف ده لو مش موجود)
-            ApplicationDBContext context)
+            ApplicationDBContext context,
+    IConfiguration configuration)
         {
             _userManager = userManager;
             _roleManager = roleManager; // (ضيف ده لو مش موجود)
             _context = context;
+            _configuration = configuration;
         }
 
         // --- 1. فانكشن اللاعب ---
@@ -80,7 +84,7 @@ namespace SportsInBLL.Services
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
-                Gender = model.Gender 
+                Gender = model.Gender
             };
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
@@ -91,7 +95,7 @@ namespace SportsInBLL.Services
                 AppUserId = user.Id,
                 Experience_Years = model.YearsOfExperience,
                 SportType = model.SportName,
-                Club = model.Club 
+                Club = model.Club
             };
 
             _context.Coaches.Add(coachProfile);
@@ -229,7 +233,7 @@ namespace SportsInBLL.Services
 
             var user = new AppUser
             {
-                Name = new Name { FirstName = model.FirstName,SecondName = model.LastName },
+                Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
@@ -247,6 +251,89 @@ namespace SportsInBLL.Services
             // مش محتاجين SaveChanges هنا لأن CreateAsync و AddToRoleAsync بيعملوا Save
 
             return AuthResponseDto.FromIdentityResult(result, "User registered successfully! Please login.");
+        }
+
+        // --- 7. فانكشن اللوجين (نسخة معدلة) ---
+        public async Task<AuthResponseDto> LoginAsync(LoginDto loginDto)
+        {
+            var user = await _userManager.FindByEmailAsync(loginDto.Email);
+            if (user == null)
+            {
+                // بدل ما نرمي Exception، بنرجع "ظرف فشل"
+                return AuthResponseDto.Failure("Invalid email or password");
+            }
+
+            var isValidPassword = await _userManager.CheckPasswordAsync(user, loginDto.Password);
+            if (!isValidPassword)
+            {
+                // نفس الكلام هنا
+                return AuthResponseDto.Failure("Invalid email or password");
+            }
+
+            // هنجيب نوع اليوزر (الرول)
+            var userType = await GetUserTypeAsync(user);
+
+            // هنجيب مدة صلاحية التوكن من الـ Configuration
+            var expiryInMinutes = 10080;
+
+            // هنصنع التوكن (الفانكشن بقت Sync)
+            var tokenString = GenerateJwtToken(user.Id, user.Email!, userType, expiryInMinutes);
+
+            // هنرجع "ظرف نجاح" مليان بالبيانات
+            return new AuthResponseDto
+            {
+                IsSuccess = true,
+                Message = "Login successful!",
+                Token = tokenString,
+                UserId = user.Id,
+                UserType = userType,
+                Email = user.Email!,
+                Name = user.Name,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
+            };
+        }
+
+        // --- 8. فانكشن إنشاء التوكن (نسخة معدلة Sync) ---
+        // (مبقاش ليها لازمة تكون async)
+        public string GenerateJwtToken(string userId, string email, string userType, int expiryInMinutes)
+        {
+            var jwtSettings = _configuration.GetSection("JwtSettings");
+            var secretKey = jwtSettings["SecretKey"];
+            var issuer = jwtSettings["Issuer"];
+            var audience = jwtSettings["Audience"];
+
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey!));
+            var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var claims = new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, userId),
+                new Claim(ClaimTypes.Email, email),
+                new Claim(ClaimTypes.Role, userType),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new Claim(JwtRegisteredClaimNames.Iat, new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
+            };
+
+            var token = new JwtSecurityToken(
+                issuer: issuer,
+                audience: audience,
+                claims: claims,
+                expires: DateTime.UtcNow.AddMinutes(expiryInMinutes),
+                signingCredentials: credentials
+            );
+
+            // مبقاش في await هنا
+            return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+
+        // --- 9. فانكشن جلب نوع اليوزر (دي اللي كانت ناقصة) ---
+        private async Task<string> GetUserTypeAsync(AppUser user)
+        {
+            var roles = await _userManager.GetRolesAsync(user);
+
+            // بنفترض إن كل يوزر له رول واحدة بس زي ما إنت عامل في الـ Register
+            // لو ملقاش رول لأي سبب، هيرجع "Other" كقيمة افتراضية
+            return roles.FirstOrDefault() ?? SeedData.Roles.Other;
         }
     }
 }
