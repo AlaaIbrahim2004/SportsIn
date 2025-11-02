@@ -5,7 +5,7 @@ namespace SportsInDAL.Data.Entities
     public class Player
     {
         public int PlayerId { get; set; }
-        public string? Club { get; set; }
+        public bool Club { get; set; }
         public string ?Position { get; set; }
         public double Height { get; set; }
         public double Weight { get; set; }

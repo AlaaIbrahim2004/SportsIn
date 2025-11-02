@@ -25,5 +25,8 @@ namespace SportsInBLL.DTOs
         [Required(ErrorMessage = "Location is required.")]
         [StringLength(100, ErrorMessage = "Location cannot exceed 100 characters.")]
         public string Location { get; set; } = null!;
+
+        [Required(ErrorMessage = "User approval is required.")]
+        public bool IsAgree { get; set; }
     }
 }

@@ -5,7 +5,7 @@ namespace SportsInDAL.Data.Entities
     public class Coach
     {
         public int CoachId { get; set; }
-        public string? Club { get; set; }
+        public bool Club { get; set; }
         public string ?Specialist { get; set; } 
         public int Experience_Years { get; set; }
         public virtual ICollection<CoachCertification> CoachCertifications { get; set; } = new HashSet<CoachCertification>();
