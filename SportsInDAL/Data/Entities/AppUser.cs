@@ -14,6 +14,7 @@ namespace SportsInDAL.Data.Entities
         public virtual Scout? ScoutProfile { get; set; }
         public virtual Institute? InstituteProfile { get; set; }
         public string? ProfilePicture { get; set; }
+        public bool IsAgree { get; set; }
 
     }
 }

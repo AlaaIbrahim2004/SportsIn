@@ -177,6 +177,9 @@ namespace SportsInDAL.Data.Migrations
                     b.Property<int>("Gender")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsAgree")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -301,8 +304,8 @@ namespace SportsInDAL.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<string>("Club")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<bool>("Club")
+                        .HasColumnType("bit");
 
                     b.Property<int>("Experience_Years")
                         .HasColumnType("int");
@@ -377,8 +380,8 @@ namespace SportsInDAL.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<string>("Club")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<bool>("Club")
+                        .HasColumnType("bit");
 
                     b.Property<double>("Height")
                         .HasColumnType("float");

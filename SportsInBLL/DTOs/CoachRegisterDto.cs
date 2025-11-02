@@ -28,8 +28,6 @@ namespace SportsInBLL.DTOs
         // --- الإضافات الجديدة للمدرب بناءً على طلبك ---
         [Required(ErrorMessage = "Gender is required.")]
         public Gender Gender { get; set; }
-
-        [StringLength(100, ErrorMessage = "Club name cannot exceed 100 characters.")]
-        public string? Club { get; set; } // (Nullable - اختياري)
+        public bool Club { get; set; } // (Nullable - اختياري)
     }
 }

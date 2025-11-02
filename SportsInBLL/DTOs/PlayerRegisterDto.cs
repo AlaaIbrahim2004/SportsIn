@@ -36,9 +36,7 @@ namespace SportsInBLL.DTOs
         [Required(ErrorMessage = "Gender is required.")]
         // Validation للـ enum بيحصل أوتوماتيك (لو بعت قيمة مش موجودة هيرجع error)
         public Gender Gender { get; set; }
-
-        [StringLength(100, ErrorMessage = "Club name cannot exceed 100 characters.")]
-        public string? Club { get; set; } // (Nullable - اختياري)
+        public bool Club { get; set; } // (Nullable - اختياري)
 
         [StringLength(50, ErrorMessage = "Position cannot exceed 50 characters.")]
         public string? Position { get; set; } // (Nullable - اختياري)
