@@ -14,6 +14,8 @@ namespace SportsInBLL.Interfaces
         Task<AuthResponseDto> RegisterOtherAsync(OtherRegisterDto model);
 
         Task<AuthResponseDto> LoginAsync(LoginDto loginDto);
+        Task<AuthResponseDto> ForgotPasswordAsync(string email);
+        Task<AuthResponseDto> ResetPasswordAsync(ResetPasswordDto model);
 
         // ملاحظة: فانكشن GenerateJwtToken مش بنحطها في الإنترفيس
         // لأنها "فانكشن مساعدة" داخلية بيستخدمها اللوجين، 

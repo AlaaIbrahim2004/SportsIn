@@ -1,11 +1,13 @@
-using System.Text;
+ï»¿using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SportsInBLL.Interfaces;
 using SportsInBLL.Services;
+using SportsInBLL.Settings;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
@@ -61,8 +63,10 @@ builder.Services.AddIdentity<AppUser, IdentityRole>(options =>
     options.Password.RequireLowercase = true;
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequireUppercase = true;
-    options.Password.RequiredLength = 6;
+    options.Password.RequiredLength = 8;
     options.Password.RequiredUniqueChars = 1;
+
+    options.SignIn.RequireConfirmedEmail = false; // (Ø®Ù„ÙŠÙ‡Ø§ false Ø·Ø§Ù„Ù…Ø§ Ù…Ø´ Ø¹Ø§Ù…Ù„ÙŠÙ† ØªÙØ¹ÙŠÙ„)
 
     // Lockout settings
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
@@ -115,6 +119,12 @@ builder.Services.AddCors(options =>
 //builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
+// 1.Ù„Ø±Ø¨Ø· Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª Ø§Ù„Ø¥ÙŠÙ…ÙŠÙ„ Ø¨Ø§Ù„ÙƒÙ„Ø§Ø³
+builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("MailSettings"));
+// 2. Ù„ØªØ³Ø¬ÙŠÙ„ Ø®Ø¯Ù…Ø© Ø§Ù„Ø¥ÙŠÙ…ÙŠÙ„
+builder.Services.AddTransient<IEmailSender, EmailSender>();
+
+
 
 var app = builder.Build();
 
@@ -144,22 +154,22 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
-    var loggerFactory = services.GetRequiredService<ILoggerFactory>(); // <--- ããßä äÓÊÎÏã LoggerFactory
+    var loggerFactory = services.GetRequiredService<ILoggerFactory>(); // <--- Ã£Ã£ÃŸÃ¤ Ã¤Ã“ÃŠÃÃÃ£ LoggerFactory
     try
     {
         var logger = loggerFactory.CreateLogger<Program>();
-        logger.LogInformation("Attempting to seed roles..."); // ÑÓÇáÉ ÈÏÇíÉ
+        logger.LogInformation("Attempting to seed roles..."); // Ã‘Ã“Ã‡Ã¡Ã‰ ÃˆÃÃ‡Ã­Ã‰
 
-        // ÈääÇÏí ÇáİÇäßÔä ÈÊÇÚÊäÇ
-        await SeedData.Initialize(services); // <--- Ãåã ÓØÑ
+        // ÃˆÃ¤Ã¤Ã‡ÃÃ­ Ã‡Ã¡ÃÃ‡Ã¤ÃŸÃ”Ã¤ ÃˆÃŠÃ‡ÃšÃŠÃ¤Ã‡
+        await SeedData.Initialize(services); // <--- ÃƒÃ¥Ã£ Ã“Ã˜Ã‘
 
-        logger.LogInformation("Roles seeded successfully."); // ÑÓÇáÉ äÌÇÍ
+        logger.LogInformation("Roles seeded successfully."); // Ã‘Ã“Ã‡Ã¡Ã‰ Ã¤ÃŒÃ‡Ã
     }
     catch (Exception ex)
     {
         var logger = loggerFactory.CreateLogger<Program>();
         logger.LogError(ex, "An error occurred while seeding the roles.");
-        // ããßä äæŞİ ÇáÃÈáßíÔä åäÇ áæ ÍÕá Error
+        // Ã£Ã£ÃŸÃ¤ Ã¤Ã¦ÃÃ Ã‡Ã¡ÃƒÃˆÃ¡ÃŸÃ­Ã”Ã¤ Ã¥Ã¤Ã‡ Ã¡Ã¦ ÃÃ•Ã¡ Error
         // throw;
     }
 }
