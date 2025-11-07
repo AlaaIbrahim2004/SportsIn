@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore; // <--- مهم عشان الـ Include والـ ToListAsync
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
@@ -19,17 +20,20 @@ namespace SportsInBLL.Services
         private readonly RoleManager<IdentityRole> _roleManager; // (هنحتاجه للـ Roles)
         private readonly ApplicationDBContext _context;
         private readonly IConfiguration _configuration;
+        private readonly IEmailSender _emailSender;
 
         public AuthService(
             UserManager<AppUser> userManager,
-            RoleManager<IdentityRole> roleManager, // (ضيف ده لو مش موجود)
+            RoleManager<IdentityRole> roleManager,
             ApplicationDBContext context,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    IEmailSender emailSender)
         {
             _userManager = userManager;
-            _roleManager = roleManager; // (ضيف ده لو مش موجود)
+            _roleManager = roleManager;
             _context = context;
             _configuration = configuration;
+            _emailSender = emailSender;
         }
 
         // --- 1. فانكشن اللاعب ---
@@ -335,5 +339,77 @@ namespace SportsInBLL.Services
             // لو ملقاش رول لأي سبب، هيرجع "Other" كقيمة افتراضية
             return roles.FirstOrDefault() ?? SeedData.Roles.Other;
         }
+
+
+        // ...........
+
+        // --- 11. فانكشن طلب إعادة التعيين (نسخة الموبايل) ---
+        public async Task<AuthResponseDto> ForgotPasswordAsync(string email)
+        {
+            var user = await _userManager.FindByEmailAsync(email);
+            if (user == null)
+            {
+                // هنرجع فشل صريح زي ما اتفقنا
+                return AuthResponseDto.Failure("Email not found.");
+            }
+
+            // 1. إنشاء كود قصير (6 أرقام)
+            var code = new Random().Next(100000, 999999).ToString("D6"); // "D6" عشان يضمن 6 أرقام
+
+            // 2. تخزين الكود وتاريخ انتهاء صلاحيته (10 دقايق مثلاً)
+            user.PasswordResetCode = code;
+            user.ResetCodeExpiry = DateTime.UtcNow.AddMinutes(10);
+            await _userManager.UpdateAsync(user); // حفظ التعديلات في الداتا بيز
+
+            // 3. تجهيز رسالة الإيميل
+            var subject = "Your SportsIn Password Reset Code";
+            var message = $"<h1>Password Reset Request</h1>" +
+                          $"<p>Your password reset code is:</p>" +
+                          $"<h2 style='color:blue;'>{code}</h2>" + // <-- ★★★ بعتنا الكود
+                          $"<p>This code will expire in 10 minutes.</p>" +
+                          $"<p>If you did not request this, please ignore this email.</p>";
+
+            // 4. إرسال الإيميل
+            await _emailSender.SendEmailAsync(email, subject, message);
+
+            return AuthResponseDto.Success("A 6-digit code has been sent to your email.");
+        }
+
+        // --- 12. فانكشن تنفيذ إعادة التعيين (نسخة الموبايل) ---
+        public async Task<AuthResponseDto> ResetPasswordAsync(ResetPasswordDto model)
+        {
+            var user = await _userManager.FindByEmailAsync(model.Email);
+            if (user == null)
+            {
+                return AuthResponseDto.Failure("Invalid request or email not found.");
+            }
+
+            // 1. التأكد من الكود القصير ومن صلاحيته
+            if (user.PasswordResetCode != model.Code || user.ResetCodeExpiry <= DateTime.UtcNow)
+            {
+                return AuthResponseDto.Failure("Invalid or expired reset code.");
+            }
+
+            // 2. الكود صح؟ تمام، نعمل "توكن" Identity داخلي عشان نستخدمه مرة واحدة
+            // (ده توكن حقيقي Identity بيستخدمه)
+            var identityToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+
+            // 3. استخدام التوكن الداخلي ده لتغيير الباسورد
+            var result = await _userManager.ResetPasswordAsync(user, identityToken, model.NewPassword);
+
+            if (result.Succeeded)
+            {
+                // 4. ننضف الكود القديم عشان محدش يستخدمه تاني
+                user.PasswordResetCode = null;
+                user.ResetCodeExpiry = null;
+                await _userManager.UpdateAsync(user);
+
+                return AuthResponseDto.Success("Password has been reset successfully. Please login.");
+            }
+
+            // لو فشل (مثلاً الباسورد الجديد ضعيف)
+            return AuthResponseDto.FromIdentityResult(result, null);
+        }
+
     }
 }

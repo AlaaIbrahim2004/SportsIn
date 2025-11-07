@@ -102,5 +102,31 @@ namespace SportsInPL.Controllers
             return Ok(response);
         }
 
+
+        // --- Endpoint 1: طلب إعادة التعيين ---
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto model)
+        {
+            var response = await _authService.ForgotPasswordAsync(model.Email);
+
+            // ★★★ التعديل هنا ★★★
+            // بنشيك على الظرف زي اللوجين بالظبط
+            if (response.IsSuccess)
+                return Ok(response); // هيرجع 200 لو الإيميل موجود واتبعت
+
+            return BadRequest(response); // هيرجع 400 لو الإيميل مش موجود
+        }
+
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto model)
+        {
+            var response = await _authService.ResetPasswordAsync(model);
+
+            if (response.IsSuccess)
+                return Ok(response);
+
+            return BadRequest(response); // لو التوكن غلط أو الباسورد مش متطابق
+        }
+
     }
 }
