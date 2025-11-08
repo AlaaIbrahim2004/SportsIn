@@ -128,5 +128,17 @@ namespace SportsInPL.Controllers
             return BadRequest(response); // لو التوكن غلط أو الباسورد مش متطابق
         }
 
+        // --- Endpoint 3: اللوجين بجوجل ---
+        [HttpPost("google-login")]
+        public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginDto model)
+        {
+            var response = await _authService.GoogleLoginAsync(model.IdToken);
+
+            if (response.IsSuccess)
+                return Ok(response);
+
+            return BadRequest(response); // لو التوكن بتاع جوجل غلط
+        }
+
     }
 }
