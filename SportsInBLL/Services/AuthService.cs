@@ -1,6 +1,7 @@
 ﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore; // <--- مهم عشان الـ Include والـ ToListAsync
@@ -278,7 +279,7 @@ namespace SportsInBLL.Services
             var userType = await GetUserTypeAsync(user);
 
             // هنجيب مدة صلاحية التوكن من الـ Configuration
-            var expiryInMinutes = 10080;
+            var expiryInMinutes = GetExpiryInMinutes();
 
             // هنصنع التوكن (الفانكشن بقت Sync)
             var tokenString = GenerateJwtToken(user.Id, user.Email!, userType, expiryInMinutes);
@@ -340,6 +341,16 @@ namespace SportsInBLL.Services
             return roles.FirstOrDefault() ?? SeedData.Roles.Other;
         }
 
+        // --- 10. فانكشن مساعدة لقراءة مدة التوكن (زي ما هي) ---
+        private int GetExpiryInMinutes()
+        {
+            var expiryString = _configuration.GetSection("JwtSettings")["ExpiryInMinutes"];
+            if (int.TryParse(expiryString, out int expiryInMinutes))
+            {
+                return expiryInMinutes;
+            }
+            return 10080;
+        }
 
         // ...........
 
@@ -409,6 +420,79 @@ namespace SportsInBLL.Services
 
             // لو فشل (مثلاً الباسورد الجديد ضعيف)
             return AuthResponseDto.FromIdentityResult(result, null);
+        }
+
+        // --- 13. فانكشن اللوجين بجوجل (نسخة الموبايل) ---
+        public async Task<AuthResponseDto> GoogleLoginAsync(string idToken)
+        {
+            var googleClientId = _configuration["GoogleSettings:ClientId"];
+            if (string.IsNullOrEmpty(googleClientId))
+            {
+                return AuthResponseDto.Failure("Google ClientId is not configured on the server.");
+            }
+
+            // 1. إعدادات التأكد من التوكن
+            var settings = new GoogleJsonWebSignature.ValidationSettings()
+            {
+                Audience = new[] { googleClientId }
+            };
+
+            GoogleJsonWebSignature.Payload payload;
+            try
+            {
+                // 2. التأكد من التوكن (الخطوة دي بتتصل بجوجل)
+                payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
+            }
+            catch (InvalidJwtException ex)
+            {
+                return AuthResponseDto.Failure("Invalid Google token.", ex.Message);
+            }
+
+            // 3. التوكن سليم، نشوف اليوزر ده عندنا ولا لأ
+            var user = await _userManager.FindByEmailAsync(payload.Email);
+
+            if (user == null)
+            {
+                // --- سيناريو 1: يوزر جديد ---
+                user = new AppUser
+                {
+                    Email = payload.Email,
+                    UserName = payload.Email,
+                    Name = new Name { FirstName = payload.GivenName ?? "", SecondName = payload.FamilyName ?? "" },
+                    EmailConfirmed = true, // جاي من جوجل فاكيد confirmed
+                    IsAgree = true // بنفترض إنه موافق
+                };
+
+                var result = await _userManager.CreateAsync(user);
+                if (!result.Succeeded)
+                {
+                    return AuthResponseDto.FromIdentityResult(result, null);
+                }
+
+                // ★★★ بنضيفه كـ يوزر "Other"
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+            }
+
+            // --- سيناريو 2: يوزر موجود أو يوزر جديد (الاتنين واحد) ---
+
+            // 4. نرجعله التوكن بتاعنا إحنا (JWT)
+            var userType = await GetUserTypeAsync(user);
+            var expiryInMinutes = GetExpiryInMinutes();
+            var appToken = GenerateJwtToken(user.Id, user.Email!, userType, expiryInMinutes);
+
+            return new AuthResponseDto
+            {
+                IsSuccess = true,
+                Message = (userType == SeedData.Roles.Other)
+                    ? "Google login successful. Profile completion required." // رسالة للفرونت إند
+                    : "Google login successful.",
+                Token = appToken,
+                UserId = user.Id,
+                UserType = userType,
+                Email = user.Email!,
+                Name = user.Name,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
+            };
         }
 
     }
