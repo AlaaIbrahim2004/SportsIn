@@ -437,7 +437,8 @@ namespace SportsInBLL.Services
             // ★★★ 2. هنحط الاتنين في لستة الـ Audience ★★★
             var settings = new GoogleJsonWebSignature.ValidationSettings()
             {
-                Audience = new[] { webClientId, androidClientId } // <-- ★★★ التعديل هنا
+                Audience = new[] { webClientId, androidClientId }, // <-- ★★★ التعديل هنا
+                IssuedAtClockTolerance = TimeSpan.FromHours(3)
             };
 
 
@@ -498,6 +499,25 @@ namespace SportsInBLL.Services
                 Name = user.Name,
                 ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
             };
+        }
+
+        // --- 14. فانكشن التحقق من كود "نسيت الباسورد" (للفلاتر) ---
+        public async Task<AuthResponseDto> VerifyPasswordResetCodeAsync(VerifyCodeDto model)
+        {
+            var user = await _userManager.FindByEmailAsync(model.Email);
+            if (user == null)
+            {
+                return AuthResponseDto.Failure("Invalid request or Email not found."); // رسالة غامضة للأمان
+            }
+
+            // 1. التأكد من الكود القصير ومن صلاحيته
+            if (user.PasswordResetCode != model.Code || user.ResetCodeExpiry <= DateTime.UtcNow)
+            {
+                return AuthResponseDto.Failure("Invalid or expired reset code.");
+            }
+
+            // 2. الكود سليم وصالح للاستخدام
+            return AuthResponseDto.Success("Code is valid.");
         }
 
     }
