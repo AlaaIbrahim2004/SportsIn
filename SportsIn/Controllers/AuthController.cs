@@ -117,6 +117,18 @@ namespace SportsInPL.Controllers
             return BadRequest(response); // هيرجع 400 لو الإيميل مش موجود
         }
 
+        // --- Endpoint 2: التحقق من الكود (عشان فلاتر) ---
+        [HttpPost("verify-reset-code")]
+        public async Task<IActionResult> VerifyPasswordResetCode([FromBody] VerifyCodeDto model)
+        {
+            var response = await _authService.VerifyPasswordResetCodeAsync(model);
+
+            if (response.IsSuccess)
+                return Ok(response); // بيرجع 200 لو الكود صح
+
+            return BadRequest(response); // بيرجع 400 لو الكود غلط أو منتهي
+        }
+
         [HttpPost("reset-password")]
         public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto model)
         {
