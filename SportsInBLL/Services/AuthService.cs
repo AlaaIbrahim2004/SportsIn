@@ -425,18 +425,23 @@ namespace SportsInBLL.Services
         // --- 13. فانكشن اللوجين بجوجل (نسخة الموبايل) ---
         public async Task<AuthResponseDto> GoogleLoginAsync(string idToken)
         {
-            var googleClientId = _configuration["GoogleSettings:ClientId"];
-            if (string.IsNullOrEmpty(googleClientId))
+            // ★★★ 1. هنجيب الـ ID-ين الاتنين ★★★
+            var webClientId = _configuration["GoogleSettings:WebClientId"];
+            var androidClientId = _configuration["GoogleSettings:AndroidClientId"];
+
+            if (string.IsNullOrEmpty(webClientId) || string.IsNullOrEmpty(androidClientId))
             {
-                return AuthResponseDto.Failure("Google ClientId is not configured on the server.");
+                return AuthResponseDto.Failure("Google ClientIds are not configured on the server.");
             }
 
-            // 1. إعدادات التأكد من التوكن
+            // ★★★ 2. هنحط الاتنين في لستة الـ Audience ★★★
             var settings = new GoogleJsonWebSignature.ValidationSettings()
             {
-                Audience = new[] { googleClientId }
+                Audience = new[] { webClientId, androidClientId } // <-- ★★★ التعديل هنا
             };
 
+
+            //test
             GoogleJsonWebSignature.Payload payload;
             try
             {
