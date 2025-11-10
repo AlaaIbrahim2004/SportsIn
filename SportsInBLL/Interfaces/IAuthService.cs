@@ -1,5 +1,4 @@
 ﻿using SportsInBLL.DTOs;
-using System.Threading.Tasks;
 
 namespace SportsInBLL.Interfaces
 {
@@ -13,5 +12,16 @@ namespace SportsInBLL.Interfaces
         Task<AuthResponseDto> RegisterClubAsync(ClubRegisterDto model);
         Task<AuthResponseDto> RegisterInstituteAsync(InstituteRegisterDto model);
         Task<AuthResponseDto> RegisterOtherAsync(OtherRegisterDto model);
+
+        Task<AuthResponseDto> LoginAsync(LoginDto loginDto);
+
+        Task<AuthResponseDto> ForgotPasswordAsync(string email);
+        Task<AuthResponseDto> VerifyPasswordResetCodeAsync(VerifyCodeDto model);
+        Task<AuthResponseDto> ResetPasswordAsync(ResetPasswordDto model);
+
+        Task<AuthResponseDto> GoogleLoginAsync(string idToken);
+        // ملاحظة: فانكشن GenerateJwtToken مش بنحطها في الإنترفيس
+        // لأنها "فانكشن مساعدة" داخلية بيستخدمها اللوجين، 
+        // مش وظيفة أساسية بنقدمها لباقي أجزاء البرنامج.
     }
 }

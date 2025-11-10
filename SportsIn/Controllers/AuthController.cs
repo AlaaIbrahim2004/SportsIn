@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SportsInBLL.DTOs; // <-- عشان الـ DTOs
 using SportsInBLL.Interfaces; // <-- عشان IAuthService
-using System.Threading.Tasks;
 
 namespace SportsInPL.Controllers
 {
@@ -83,5 +82,75 @@ namespace SportsInPL.Controllers
 
         // TODO: هنا هنعمل الـ Endpoint بتاع اللوجين ([HttpPost("login")])
         // وده اللي زميلك هيعمله (أو ممكن نعمله بعدين)
+
+        [HttpPost("login")]
+        // شيلنا ActionResult<T> عشان هنرجع يا Ok يا BadRequest
+        public async Task<IActionResult> Login([FromBody] LoginDto loginDto)
+        {
+            // 1. نادي الـ Service عادي
+            var response = await _authService.LoginAsync(loginDto);
+
+            // 2. بص جوه "الظرف"
+            if (!response.IsSuccess)
+            {
+                // 3. لو فشل، رجع Status 400 ومعاه الظرف (اللي فيه الأسباب)
+                // دي بالظبط زي ما الـ Register شغالة
+                return BadRequest(response);
+            }
+
+            // 4. لو نجح، رجع Status 200 ومعاه الظرف (اللي فيه التوكن)
+            return Ok(response);
+        }
+
+
+        // --- Endpoint 1: طلب إعادة التعيين ---
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto model)
+        {
+            var response = await _authService.ForgotPasswordAsync(model.Email);
+
+            // ★★★ التعديل هنا ★★★
+            // بنشيك على الظرف زي اللوجين بالظبط
+            if (response.IsSuccess)
+                return Ok(response); // هيرجع 200 لو الإيميل موجود واتبعت
+
+            return BadRequest(response); // هيرجع 400 لو الإيميل مش موجود
+        }
+
+        // --- Endpoint 2: التحقق من الكود (عشان فلاتر) ---
+        [HttpPost("verify-reset-code")]
+        public async Task<IActionResult> VerifyPasswordResetCode([FromBody] VerifyCodeDto model)
+        {
+            var response = await _authService.VerifyPasswordResetCodeAsync(model);
+
+            if (response.IsSuccess)
+                return Ok(response); // بيرجع 200 لو الكود صح
+
+            return BadRequest(response); // بيرجع 400 لو الكود غلط أو منتهي
+        }
+
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto model)
+        {
+            var response = await _authService.ResetPasswordAsync(model);
+
+            if (response.IsSuccess)
+                return Ok(response);
+
+            return BadRequest(response); // لو التوكن غلط أو الباسورد مش متطابق
+        }
+
+        // --- Endpoint 3: اللوجين بجوجل ---
+        [HttpPost("google-login")]
+        public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginDto model)
+        {
+            var response = await _authService.GoogleLoginAsync(model.IdToken);
+
+            if (response.IsSuccess)
+                return Ok(response);
+
+            return BadRequest(response); // لو التوكن بتاع جوجل غلط
+        }
+
     }
 }

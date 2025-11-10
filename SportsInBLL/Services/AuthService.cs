@@ -1,14 +1,17 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Google.Apis.Auth;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore; // <--- مهم عشان الـ Include والـ ToListAsync
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
 using SportsInBLL.DTOs;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data;
-using SportsInDAL.Data.Entities;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Collections.Generic;
 using SportsInDAL.Data.DBContexts;
-using SportsInDAL.Data.Entities.Enums; // <--- مهم عشان الليستة
+using SportsInDAL.Data.Entities;
 
 namespace SportsInBLL.Services
 {
@@ -17,15 +20,21 @@ namespace SportsInBLL.Services
         private readonly UserManager<AppUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager; // (هنحتاجه للـ Roles)
         private readonly ApplicationDBContext _context;
+        private readonly IConfiguration _configuration;
+        private readonly IEmailSender _emailSender;
 
         public AuthService(
             UserManager<AppUser> userManager,
-            RoleManager<IdentityRole> roleManager, // (ضيف ده لو مش موجود)
-            ApplicationDBContext context)
+            RoleManager<IdentityRole> roleManager,
+            ApplicationDBContext context,
+    IConfiguration configuration,
+    IEmailSender emailSender)
         {
             _userManager = userManager;
-            _roleManager = roleManager; // (ضيف ده لو مش موجود)
+            _roleManager = roleManager;
             _context = context;
+            _configuration = configuration;
+            _emailSender = emailSender;
         }
 
         // --- 1. فانكشن اللاعب ---
@@ -93,7 +102,7 @@ namespace SportsInBLL.Services
                 AppUserId = user.Id,
                 Experience_Years = model.YearsOfExperience,
                 SportType = model.SportName,
-                Club = model.Club 
+                Club = model.Club
             };
 
             _context.Coaches.Add(coachProfile);
@@ -234,7 +243,7 @@ namespace SportsInBLL.Services
 
             var user = new AppUser
             {
-                Name = new Name { FirstName = model.FirstName,SecondName = model.LastName },
+                Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
@@ -254,5 +263,268 @@ namespace SportsInBLL.Services
 
             return AuthResponseDto.FromIdentityResult(result, "User registered successfully! Please login.");
         }
+
+        // --- 7. فانكشن اللوجين (نسخة معدلة) ---
+        public async Task<AuthResponseDto> LoginAsync(LoginDto loginDto)
+        {
+            var user = await _userManager.FindByEmailAsync(loginDto.Email);
+            if (user == null)
+            {
+                // بدل ما نرمي Exception، بنرجع "ظرف فشل"
+                return AuthResponseDto.Failure("Invalid email or password");
+            }
+
+            var isValidPassword = await _userManager.CheckPasswordAsync(user, loginDto.Password);
+            if (!isValidPassword)
+            {
+                // نفس الكلام هنا
+                return AuthResponseDto.Failure("Invalid email or password");
+            }
+
+            // هنجيب نوع اليوزر (الرول)
+            var userType = await GetUserTypeAsync(user);
+
+            // هنجيب مدة صلاحية التوكن من الـ Configuration
+            var expiryInMinutes = GetExpiryInMinutes();
+
+            // هنصنع التوكن (الفانكشن بقت Sync)
+            var tokenString = GenerateJwtToken(user.Id, user.Email!, userType, expiryInMinutes);
+
+            // هنرجع "ظرف نجاح" مليان بالبيانات
+            return new AuthResponseDto
+            {
+                IsSuccess = true,
+                Message = "Login successful!",
+                Token = tokenString,
+                UserId = user.Id,
+                UserType = userType,
+                Email = user.Email!,
+                Name = user.Name,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
+            };
+        }
+
+        // --- 8. فانكشن إنشاء التوكن (نسخة معدلة Sync) ---
+        // (مبقاش ليها لازمة تكون async)
+        public string GenerateJwtToken(string userId, string email, string userType, int expiryInMinutes)
+        {
+            var jwtSettings = _configuration.GetSection("JwtSettings");
+            var secretKey = jwtSettings["SecretKey"];
+            var issuer = jwtSettings["Issuer"];
+            var audience = jwtSettings["Audience"];
+
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey!));
+            var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var claims = new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, userId),
+                new Claim(ClaimTypes.Email, email),
+                new Claim(ClaimTypes.Role, userType),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new Claim(JwtRegisteredClaimNames.Iat, new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
+            };
+
+            var token = new JwtSecurityToken(
+                issuer: issuer,
+                audience: audience,
+                claims: claims,
+                expires: DateTime.UtcNow.AddMinutes(expiryInMinutes),
+                signingCredentials: credentials
+            );
+
+            // مبقاش في await هنا
+            return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+
+        // --- 9. فانكشن جلب نوع اليوزر (دي اللي كانت ناقصة) ---
+        private async Task<string> GetUserTypeAsync(AppUser user)
+        {
+            var roles = await _userManager.GetRolesAsync(user);
+
+            // بنفترض إن كل يوزر له رول واحدة بس زي ما إنت عامل في الـ Register
+            // لو ملقاش رول لأي سبب، هيرجع "Other" كقيمة افتراضية
+            return roles.FirstOrDefault() ?? SeedData.Roles.Other;
+        }
+
+        // --- 10. فانكشن مساعدة لقراءة مدة التوكن (زي ما هي) ---
+        private int GetExpiryInMinutes()
+        {
+            var expiryString = _configuration.GetSection("JwtSettings")["ExpiryInMinutes"];
+            if (int.TryParse(expiryString, out int expiryInMinutes))
+            {
+                return expiryInMinutes;
+            }
+            return 10080;
+        }
+
+        // ...........
+
+        // --- 11. فانكشن طلب إعادة التعيين (نسخة الموبايل) ---
+        public async Task<AuthResponseDto> ForgotPasswordAsync(string email)
+        {
+            var user = await _userManager.FindByEmailAsync(email);
+            if (user == null)
+            {
+                // هنرجع فشل صريح زي ما اتفقنا
+                return AuthResponseDto.Failure("Email not found.");
+            }
+
+            // 1. إنشاء كود قصير (6 أرقام)
+            var code = new Random().Next(100000, 999999).ToString("D6"); // "D6" عشان يضمن 6 أرقام
+
+            // 2. تخزين الكود وتاريخ انتهاء صلاحيته (10 دقايق مثلاً)
+            user.PasswordResetCode = code;
+            user.ResetCodeExpiry = DateTime.UtcNow.AddMinutes(10);
+            await _userManager.UpdateAsync(user); // حفظ التعديلات في الداتا بيز
+
+            // 3. تجهيز رسالة الإيميل
+            var subject = "Your SportsIn Password Reset Code";
+            var message = $"<h1>Password Reset Request</h1>" +
+                          $"<p>Your password reset code is:</p>" +
+                          $"<h2 style='color:blue;'>{code}</h2>" + // <-- ★★★ بعتنا الكود
+                          $"<p>This code will expire in 10 minutes.</p>" +
+                          $"<p>If you did not request this, please ignore this email.</p>";
+
+            // 4. إرسال الإيميل
+            await _emailSender.SendEmailAsync(email, subject, message);
+
+            return AuthResponseDto.Success("A 6-digit code has been sent to your email.");
+        }
+
+        // --- 12. فانكشن تنفيذ إعادة التعيين (نسخة الموبايل) ---
+        public async Task<AuthResponseDto> ResetPasswordAsync(ResetPasswordDto model)
+        {
+            var user = await _userManager.FindByEmailAsync(model.Email);
+            if (user == null)
+            {
+                return AuthResponseDto.Failure("Invalid request or email not found.");
+            }
+
+            // 1. التأكد من الكود القصير ومن صلاحيته
+            if (user.PasswordResetCode != model.Code || user.ResetCodeExpiry <= DateTime.UtcNow)
+            {
+                return AuthResponseDto.Failure("Invalid or expired reset code.");
+            }
+
+            // 2. الكود صح؟ تمام، نعمل "توكن" Identity داخلي عشان نستخدمه مرة واحدة
+            // (ده توكن حقيقي Identity بيستخدمه)
+            var identityToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+
+            // 3. استخدام التوكن الداخلي ده لتغيير الباسورد
+            var result = await _userManager.ResetPasswordAsync(user, identityToken, model.NewPassword);
+
+            if (result.Succeeded)
+            {
+                // 4. ننضف الكود القديم عشان محدش يستخدمه تاني
+                user.PasswordResetCode = null;
+                user.ResetCodeExpiry = null;
+                await _userManager.UpdateAsync(user);
+
+                return AuthResponseDto.Success("Password has been reset successfully. Please login.");
+            }
+
+            // لو فشل (مثلاً الباسورد الجديد ضعيف)
+            return AuthResponseDto.FromIdentityResult(result, null);
+        }
+
+        // --- 13. فانكشن اللوجين بجوجل (نسخة الموبايل) ---
+        public async Task<AuthResponseDto> GoogleLoginAsync(string idToken)
+        {
+            // ★★★ 1. هنجيب الـ ID-ين الاتنين ★★★
+            var webClientId = _configuration["GoogleSettings:WebClientId"];
+            var androidClientId = _configuration["GoogleSettings:AndroidClientId"];
+
+            if (string.IsNullOrEmpty(webClientId) || string.IsNullOrEmpty(androidClientId))
+            {
+                return AuthResponseDto.Failure("Google ClientIds are not configured on the server.");
+            }
+
+            // ★★★ 2. هنحط الاتنين في لستة الـ Audience ★★★
+            var settings = new GoogleJsonWebSignature.ValidationSettings()
+            {
+                Audience = new[] { webClientId, androidClientId }, // <-- ★★★ التعديل هنا
+                IssuedAtClockTolerance = TimeSpan.FromHours(3)
+            };
+
+
+            //test
+            GoogleJsonWebSignature.Payload payload;
+            try
+            {
+                // 2. التأكد من التوكن (الخطوة دي بتتصل بجوجل)
+                payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
+            }
+            catch (InvalidJwtException ex)
+            {
+                return AuthResponseDto.Failure("Invalid Google token.", ex.Message);
+            }
+
+            // 3. التوكن سليم، نشوف اليوزر ده عندنا ولا لأ
+            var user = await _userManager.FindByEmailAsync(payload.Email);
+
+            if (user == null)
+            {
+                // --- سيناريو 1: يوزر جديد ---
+                user = new AppUser
+                {
+                    Email = payload.Email,
+                    UserName = payload.Email,
+                    Name = new Name { FirstName = payload.GivenName ?? "", SecondName = payload.FamilyName ?? "" },
+                    EmailConfirmed = true, // جاي من جوجل فاكيد confirmed
+                    IsAgree = true // بنفترض إنه موافق
+                };
+
+                var result = await _userManager.CreateAsync(user);
+                if (!result.Succeeded)
+                {
+                    return AuthResponseDto.FromIdentityResult(result, null);
+                }
+
+                // ★★★ بنضيفه كـ يوزر "Other"
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+            }
+
+            // --- سيناريو 2: يوزر موجود أو يوزر جديد (الاتنين واحد) ---
+
+            // 4. نرجعله التوكن بتاعنا إحنا (JWT)
+            var userType = await GetUserTypeAsync(user);
+            var expiryInMinutes = GetExpiryInMinutes();
+            var appToken = GenerateJwtToken(user.Id, user.Email!, userType, expiryInMinutes);
+
+            return new AuthResponseDto
+            {
+                IsSuccess = true,
+                Message = (userType == SeedData.Roles.Other)
+                    ? "Google login successful. Profile completion required." // رسالة للفرونت إند
+                    : "Google login successful.",
+                Token = appToken,
+                UserId = user.Id,
+                UserType = userType,
+                Email = user.Email!,
+                Name = user.Name,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
+            };
+        }
+
+        // --- 14. فانكشن التحقق من كود "نسيت الباسورد" (للفلاتر) ---
+        public async Task<AuthResponseDto> VerifyPasswordResetCodeAsync(VerifyCodeDto model)
+        {
+            var user = await _userManager.FindByEmailAsync(model.Email);
+            if (user == null)
+            {
+                return AuthResponseDto.Failure("Invalid request or Email not found."); // رسالة غامضة للأمان
+            }
+
+            // 1. التأكد من الكود القصير ومن صلاحيته
+            if (user.PasswordResetCode != model.Code || user.ResetCodeExpiry <= DateTime.UtcNow)
+            {
+                return AuthResponseDto.Failure("Invalid or expired reset code.");
+            }
+
+            // 2. الكود سليم وصالح للاستخدام
+            return AuthResponseDto.Success("Code is valid.");
+        }
+
     }
 }

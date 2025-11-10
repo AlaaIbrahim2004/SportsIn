@@ -1,11 +1,13 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SportsInBLL.Interfaces;
 using SportsInBLL.Services;
+using SportsInBLL.Settings;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
@@ -61,8 +63,10 @@ builder.Services.AddIdentity<AppUser, IdentityRole>(options =>
     options.Password.RequireLowercase = true;
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequireUppercase = true;
-    options.Password.RequiredLength = 6;
+    options.Password.RequiredLength = 8;
     options.Password.RequiredUniqueChars = 1;
+
+    options.SignIn.RequireConfirmedEmail = false; // (خليها false طالما مش عاملين تفعيل)
 
     // Lockout settings
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
@@ -115,6 +119,12 @@ builder.Services.AddCors(options =>
 //builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
+// 1.لربط إعدادات الإيميل بالكلاس
+builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("MailSettings"));
+// 2. لتسجيل خدمة الإيميل
+builder.Services.AddTransient<IEmailSender, EmailSender>();
+
+
 
 var app = builder.Build();
 // ده هيجبر الموقع يظهر تفاصيل الخطأ كاملة
@@ -129,9 +139,15 @@ app.UseSwaggerUI(c =>
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-   
 
 }
+
+app.MapOpenApi();
+app.UseSwagger();
+app.UseSwaggerUI(c =>
+{
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "SportsIn API V1");
+});
 
 app.UseHttpsRedirection();
 
@@ -146,22 +162,22 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
-    var loggerFactory = services.GetRequiredService<ILoggerFactory>(); // <--- ���� ������ LoggerFactory
+    var loggerFactory = services.GetRequiredService<ILoggerFactory>(); // <--- ããßä äÓÊÎÏã LoggerFactory
     try
     {
         var logger = loggerFactory.CreateLogger<Program>();
-        logger.LogInformation("Attempting to seed roles..."); // ����� �����
+        logger.LogInformation("Attempting to seed roles..."); // ÑÓÇáÉ ÈÏÇíÉ
 
-        // ������ �������� �������
-        await SeedData.Initialize(services); // <--- ��� ���
+        // ÈääÇÏí ÇáÝÇäßÔä ÈÊÇÚÊäÇ
+        await SeedData.Initialize(services); // <--- Ãåã ÓØÑ
 
-        logger.LogInformation("Roles seeded successfully."); // ����� ����
+        logger.LogInformation("Roles seeded successfully."); // ÑÓÇáÉ äÌÇÍ
     }
     catch (Exception ex)
     {
         var logger = loggerFactory.CreateLogger<Program>();
         logger.LogError(ex, "An error occurred while seeding the roles.");
-        // ���� ���� ��������� ��� �� ��� Error
+        // ããßä äæÞÝ ÇáÃÈáßíÔä åäÇ áæ ÍÕá Error
         // throw;
     }
 }

@@ -3,7 +3,7 @@ using SportsInDAL.Data.Entities.Enums;
 
 namespace SportsInDAL.Data.Entities
 {
-    public class AppUser:IdentityUser
+    public class AppUser : IdentityUser
     {
         public Name Name { get; set; } = null!;
         public Gender Gender { get; set; }
@@ -15,6 +15,10 @@ namespace SportsInDAL.Data.Entities
         public virtual Institute? InstituteProfile { get; set; }
         public string? ProfilePicture { get; set; }
         public bool IsAgree { get; set; }
+
+        // --- ★★★ الإضافات الجديدة ---
+        public string? PasswordResetCode { get; set; }
+        public DateTime? ResetCodeExpiry { get; set; }
 
     }
 }
