@@ -50,7 +50,8 @@ namespace SportsInBLL.Services
                 Email = model.Email,
                 UserName = model.Email, // مهم للوجين
                 Location = model.Location,
-                Gender = model.Gender
+                Gender = model.Gender,
+                IsAgree=model.IsAgree 
             };
 
             var result = await _userManager.CreateAsync(user, model.Password);
@@ -89,7 +90,8 @@ namespace SportsInBLL.Services
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
-                Gender = model.Gender
+                Gender = model.Gender,
+                IsAgree = model.IsAgree
             };
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
@@ -124,7 +126,8 @@ namespace SportsInBLL.Services
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
-                Gender = model.Gender
+                Gender = model.Gender,
+                IsAgree = model.IsAgree
             };
 
             var result = await _userManager.CreateAsync(user, model.Password);
@@ -169,6 +172,7 @@ namespace SportsInBLL.Services
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
+                IsAgree = model.IsAgree
             };
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
@@ -210,7 +214,8 @@ namespace SportsInBLL.Services
                 Name = new Name { FirstName = model.InstituteName, SecondName = "" },
                 Email = model.Email,
                 UserName = model.Email,
-                Location = model.Location
+                Location = model.Location,
+                IsAgree = model.IsAgree
             };
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
@@ -242,7 +247,8 @@ namespace SportsInBLL.Services
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
-                Gender = model.Gender
+                Gender = model.Gender,
+                IsAgree = model.IsAgree
             };
 
             var result = await _userManager.CreateAsync(user, model.Password);
