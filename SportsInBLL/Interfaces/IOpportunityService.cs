@@ -1,0 +1,30 @@
+﻿using SportsInBLL.DTOs;
+using SportsInBLL.DTOs.OpportunityDtos;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+namespace SportsInBLL.Interfaces
+{
+    /// <summary>
+    /// Contract for Opportunity Business Logic Operations.
+    /// </summary>
+    public interface IOpportunityService
+    {
+        /// <summary>
+        /// Retrieves a paginated list of summarized opportunities based on search and filter criteria.
+        /// </summary>
+        Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize);
+        Task<bool> ApplyForOpportunityAsync(Guid opportunityId, string userId);
+        Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize);
+        Task<bool> UpdateApplicationStatusAsync(int applicationId, string status, string currentUserId);
+        Task<bool> ToggleOpportunityActiveStatusAsync(Guid opportunityId, string currentUserId);
+        Task<OpportunityDetailsFormDto?> GetOpportunityForEditAsync(Guid id);
+        Task<bool> UpdateOpportunityAsync(Guid id, OpportunityDetailsFormDto model, string currentUserId);
+        Task<bool> CreateOpportunityAsync(OpportunityDetailsFormDto model, string currentUserId);
+        /// <summary>
+        /// Retrieves full detailed information for a specific opportunity.
+        /// </summary>
+        //Task<OpportunityDetailDto?> GetOpportunityByIdAsync(int id);
+    }
+}

@@ -1,4 +1,6 @@
-﻿namespace SportsInDAL.Repositories
+﻿using SportsInDAL.Repositories.Interfaces;
+
+namespace SportsInDAL.Repositories
 {
     public interface IUnitOfWork : IDisposable
     {

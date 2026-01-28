@@ -1,4 +1,5 @@
 ﻿using SportsInDAL.Data.Entities;
+using SportsInDAL.Repositories.Interfaces;
 
 namespace SportsInDAL.Repositories
 {

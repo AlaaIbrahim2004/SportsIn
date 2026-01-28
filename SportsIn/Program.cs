@@ -1,5 +1,4 @@
-﻿using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +11,7 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -115,7 +115,6 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey!))
     };
 });
-
 // Add CORS
 builder.Services.AddCors(options =>
 {
@@ -149,19 +148,13 @@ builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection(
 // Services
 builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
 builder.Services.AddScoped<IPostService, PostService>();
+builder.Services.AddScoped<IOpportunityService, OpportunityService>();
 
 
 
 var app = builder.Build();
-// ده هيجبر الموقع يظهر تفاصيل الخطأ كاملة
-app.UseDeveloperExceptionPage();
 
-app.MapOpenApi();
-app.UseSwagger();
-app.UseSwaggerUI(c =>
-{
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "SportsIn API V1");
-});
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
