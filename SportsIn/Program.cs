@@ -1,5 +1,4 @@
-﻿using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +10,9 @@ using SportsInBLL.Settings;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Repositories.Implementations;
+using SportsInDAL.Repositories.Interfaces;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -123,6 +125,8 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("MailSettings"));
 // 2. لتسجيل خدمة الإيميل
 builder.Services.AddTransient<IEmailSender, EmailSender>();
+
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 
 
