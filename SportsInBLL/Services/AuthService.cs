@@ -5,6 +5,7 @@ using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore; // <--- مهم عشان الـ Include والـ ToListAsync
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using SportsInBLL.DTOs;
@@ -22,19 +23,21 @@ namespace SportsInBLL.Services
         private readonly ApplicationDBContext _context;
         private readonly IConfiguration _configuration;
         private readonly IEmailSender _emailSender;
+        private readonly IMemoryCache _memoryCache;
 
         public AuthService(
             UserManager<AppUser> userManager,
             RoleManager<IdentityRole> roleManager,
             ApplicationDBContext context,
     IConfiguration configuration,
-    IEmailSender emailSender)
+    IEmailSender emailSender, IMemoryCache memoryCache)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _context = context;
             _configuration = configuration;
             _emailSender = emailSender;
+            _memoryCache = memoryCache;
         }
 
         // --- 1. فانكشن اللاعب ---
@@ -518,6 +521,72 @@ namespace SportsInBLL.Services
 
             // 2. الكود سليم وصالح للاستخدام
             return AuthResponseDto.Success("Code is valid.");
+        }
+
+
+
+        // 1. Send Verification Code to Gmail
+        public async Task<AuthResponseDto> SendVerificationCodeToGmailAsync(string email)
+        {
+            // Check if the user already exists in Identity system
+            var userExists = await _userManager.FindByEmailAsync(email);
+            if (userExists != null)
+            {
+                return AuthResponseDto.Failure("Email already exists in our system.");
+            }
+
+            // Generate a secure 6-digit code
+            var code = new Random().Next(100000, 999999).ToString("D6");
+
+            // Store code in MemoryCache for 10 minutes
+            // The key is the email, the value is the code
+            _memoryCache.Set(email, code, TimeSpan.FromMinutes(10));
+
+            // Prepare and send the email
+            var subject = "SportsIn - Verify Your Gmail";
+            var body = $"<h1>Email Verification</h1><p>Your code is: <b>{code}</b></p>";
+            await _emailSender.SendEmailAsync(email, subject, body);
+
+            // Log this activity for security tracking
+            //await _unitOfWork.ActivityLogs.AddAsync(new ActivityLog
+            //{
+            //    AppUserId = null, // Set to null since user isn't created yet
+            //    ActionType = ActivityAction.Search, // Or add 'VerifyEmail' to your Enum
+            //    EntityType = ActivityEntity.User,
+            //    AdditionalInfo = $"Verification code sent to: {email}"
+            //});
+            //await _unitOfWork.CompleteAsync();
+
+            return AuthResponseDto.Success("A verification code has been sent to your Gmail.");
+        }
+
+        // 2. Confirm the code sent to the user
+        public async Task<AuthResponseDto> ConfirmGmailCodeAsync(string email, string code)
+        {
+            // Retrieve the code from memory using the email as key
+            if (_memoryCache.TryGetValue(email, out string? cachedCode))
+            {
+                if (cachedCode == code)
+                {
+                    // Optional: Log successful verification
+                    //await _unitOfWork.ActivityLogs.AddAsync(new ActivityLog
+                    //{
+                    //    ActionType = ActivityAction.View,
+                    //    AdditionalInfo = $"Successful Gmail verification for: {email}"
+                    //});
+                    //await _unitOfWork.CompleteAsync();
+
+                    // Remove the code so it can't be used again
+                    _memoryCache.Remove(email);
+
+                    // Note: You can store a 'Verified' flag in cache to allow registration
+                    _memoryCache.Set($"{email}_is_verified", true, TimeSpan.FromMinutes(15));
+
+                    return AuthResponseDto.Success("Email verified successfully.");
+                }
+            }
+
+            return AuthResponseDto.Failure("Invalid or expired verification code.");
         }
 
     }

@@ -11,6 +11,7 @@ using SportsInBLL.Settings;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,13 +27,25 @@ builder.Services.AddSwaggerGen(c =>
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "SportsIn API", Version = "v1" });
 
     // Add JWT authentication to Swagger
+    // Define the security scheme as HTTP Bearer
+
+    //c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    //{
+    //    Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
+    //    Name = "Authorization",
+    //    In = ParameterLocation.Header,
+    //    Type = SecuritySchemeType.ApiKey,
+    //    Scheme = "Bearer"
+    //});
+
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
         Name = "Authorization",
+        Type = SecuritySchemeType.Http, // This is the key change
+        Scheme = "Bearer",
+        BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Type = SecuritySchemeType.ApiKey,
-        Scheme = "Bearer"
+        Description = "Just paste your JWT token below. No need to type 'Bearer'!"
     });
 
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
@@ -114,15 +127,28 @@ builder.Services.AddCors(options =>
     });
 });
 
+//
+builder.Services.AddMemoryCache();
 
 // Register repositories and services
-//builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 // 1.لربط إعدادات الإيميل بالكلاس
 builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("MailSettings"));
 // 2. لتسجيل خدمة الإيميل
 builder.Services.AddTransient<IEmailSender, EmailSender>();
+
+
+
+// Cloudinary Config
+builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("CloudinarySettings"));
+
+// Services
+builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
+builder.Services.AddScoped<IPostService, PostService>();
 
 
 

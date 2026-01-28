@@ -1,6 +1,4 @@
-﻿using SportsInDAL.Data.Entities.Enums;
-
-namespace SportsInDAL.Data.Entities
+﻿namespace SportsInDAL.Data.Entities
 {
     public class Club
     {

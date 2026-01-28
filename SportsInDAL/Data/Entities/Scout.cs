@@ -1,7 +1,7 @@
 ﻿using SportsInDAL.Data.Entities.Enums;
 
 namespace SportsInDAL.Data.Entities
-{ 
+{
     public class Scout
     {
         public int ScoutId { get; set; }
