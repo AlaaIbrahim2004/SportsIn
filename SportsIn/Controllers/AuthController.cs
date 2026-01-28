@@ -152,5 +152,19 @@ namespace SportsInPL.Controllers
             return BadRequest(response); // لو التوكن بتاع جوجل غلط
         }
 
+
+        [HttpPost("send-gmail-code")]
+        public async Task<IActionResult> SendCode([FromQuery] string email)
+        {
+            var result = await _authService.SendVerificationCodeToGmailAsync(email);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [HttpPost("confirm-gmail-code")]
+        public async Task<IActionResult> ConfirmCode([FromQuery] string email, [FromQuery] string code)
+        {
+            var result = await _authService.ConfirmGmailCodeAsync(email, code);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
     }
 }
