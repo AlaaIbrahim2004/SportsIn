@@ -20,5 +20,8 @@ namespace SportsInDAL.Data.Entities
         public string? PasswordResetCode { get; set; }
         public DateTime? ResetCodeExpiry { get; set; }
 
+        // Posts
+        public virtual ICollection<Post> Posts { get; set; } = new HashSet<Post>();
+
     }
 }

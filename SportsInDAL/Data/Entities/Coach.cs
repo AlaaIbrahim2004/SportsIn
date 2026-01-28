@@ -6,13 +6,13 @@ namespace SportsInDAL.Data.Entities
     {
         public int CoachId { get; set; }
         public bool Club { get; set; }
-        public string ?Specialist { get; set; } 
+        public string? Specialist { get; set; }
         public int Experience_Years { get; set; }
         public virtual ICollection<CoachCertification> CoachCertifications { get; set; } = new HashSet<CoachCertification>();
         public SportType SportType { get; set; }
         public AppUser ApplicationUser { get; set; } = null!;
         public string AppUserId { get; set; } = null!;
 
-       
+
     }
 }

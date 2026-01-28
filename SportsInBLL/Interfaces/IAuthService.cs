@@ -20,6 +20,9 @@ namespace SportsInBLL.Interfaces
         Task<AuthResponseDto> ResetPasswordAsync(ResetPasswordDto model);
 
         Task<AuthResponseDto> GoogleLoginAsync(string idToken);
+
+        Task<AuthResponseDto> SendVerificationCodeToGmailAsync(string email);
+        Task<AuthResponseDto> ConfirmGmailCodeAsync(string email, string code);
         // ملاحظة: فانكشن GenerateJwtToken مش بنحطها في الإنترفيس
         // لأنها "فانكشن مساعدة" داخلية بيستخدمها اللوجين، 
         // مش وظيفة أساسية بنقدمها لباقي أجزاء البرنامج.
