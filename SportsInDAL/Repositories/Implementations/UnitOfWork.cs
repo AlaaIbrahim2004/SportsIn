@@ -1,34 +1,25 @@
-﻿using SportsInDAL.Data;
-using SportsInDAL.Data.DBContexts;
+﻿using SportsInDAL.Data.DBContexts;
+using SportsInDAL.Repositories.Implementations;
 using SportsInDAL.Repositories.Interfaces;
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
-namespace SportsInDAL.Repositories.Implementations
+namespace SportsInDAL.Repositories
 {
-    /// <summary>
-    /// Implementation of Unit of Work with a Repository Cache (Dictionary).
-    /// Optimized for memory efficiency and scalability.
-    /// </summary>
     public class UnitOfWork : IUnitOfWork
     {
         private readonly ApplicationDBContext _context;
-
-        // Dictionary to store created repositories for reuse (The "Cache")
+        public IPostRepository Posts { get; private set; }
         private Dictionary<string, object> _repositories;
+
+        //public IGenericRepository<ActivityLog> ActivityLogs { get; private set; }
 
         public UnitOfWork(ApplicationDBContext context)
         {
             _context = context;
             _repositories = new Dictionary<string, object>();
+            Posts = new PostRepository(_context);
+            //ActivityLogs = new GenericRepository<ActivityLog>(_context);
         }
 
-        /// <summary>
-        /// Generic method to provide a repository instance.
-        /// Checks the dictionary first, if not found, it creates and stores it.
-        /// </summary>
         public IGenericRepository<T> GetRepository<T>() where T : class
         {
             // Use the name of the type as a key
@@ -46,14 +37,9 @@ namespace SportsInDAL.Repositories.Implementations
             return (IGenericRepository<T>)_repositories[type];
         }
 
-        public async Task<int> CompleteAsync()
-        {
-            return await _context.SaveChangesAsync();
-        }
+        public async Task<int> CompleteAsync() => await _context.SaveChangesAsync();
+        public void Dispose() => _context.Dispose();
 
-        public void Dispose()
-        {
-            _context.Dispose();
-        }
+       
     }
 }

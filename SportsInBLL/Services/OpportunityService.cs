@@ -3,6 +3,7 @@ using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.OpportunityDtos;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Repositories;
 using SportsInDAL.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
