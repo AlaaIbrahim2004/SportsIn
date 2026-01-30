@@ -2,10 +2,10 @@
 
 namespace SportsInBLL.DTOs.Posts
 {
-    public class CommentUpdateDto
+    public class CommentFormDto
     {
         [Required(ErrorMessage = "Text is required.")]
         [StringLength(100, ErrorMessage = "Text cannot exceed 100 characters.")]
-        public string? Text { get; set; }
+        public string Text { get; set; } = null!;
     }
 }

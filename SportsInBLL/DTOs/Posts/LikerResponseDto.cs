@@ -1,10 +1,9 @@
-﻿namespace SportsInBLL.DTOs.Posts
+﻿using SportsInBLL.DTOs.Shared;
+
+namespace SportsInBLL.DTOs.Posts
 {
-    public class LikerResponseDto
+    public class LikerResponseDto : UserSummaryDto
     {
-        public string? UserId { get; set; }
-        public string? Name { get; set; }
-        public string? ProfilePicture { get; set; }
-        public DateTime LikedAt { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 }

@@ -1,11 +1,11 @@
-﻿namespace SportsInBLL.DTOs.Posts
+﻿using SportsInBLL.DTOs.Shared;
+
+namespace SportsInBLL.DTOs.Posts
 {
-    public class CommentResponseDto
+    public class CommentResponseDto : UserSummaryDto
     {
-        public int CommentId { get; set; }
-        public string? Name { get; set; }
-        public string? Picture { get; set; }
-        public string? Text { get; set; }
+        public Guid CommentId { get; set; }
+        public string Text { get; set; } = null!;
         public DateTime CreatedAt { get; set; }
     }
 }

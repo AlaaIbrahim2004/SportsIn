@@ -7,7 +7,6 @@ namespace SportsInDAL.Repositories
     public class UnitOfWork : IUnitOfWork
     {
         private readonly ApplicationDBContext _context;
-        public IPostRepository Posts { get; private set; }
         private Dictionary<string, object> _repositories;
 
         //public IGenericRepository<ActivityLog> ActivityLogs { get; private set; }
@@ -16,7 +15,6 @@ namespace SportsInDAL.Repositories
         {
             _context = context;
             _repositories = new Dictionary<string, object>();
-            Posts = new PostRepository(_context);
             //ActivityLogs = new GenericRepository<ActivityLog>(_context);
         }
 
@@ -40,6 +38,6 @@ namespace SportsInDAL.Repositories
         public async Task<int> CompleteAsync() => await _context.SaveChangesAsync();
         public void Dispose() => _context.Dispose();
 
-       
+
     }
 }
