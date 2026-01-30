@@ -1,14 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.OpportunityDtos;
+using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
-using SportsInDAL.Repositories.Interfaces;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace SportsInBLL.Services
 {

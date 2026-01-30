@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.Posts;
 using SportsInBLL.Interfaces;
 
@@ -22,12 +23,10 @@ namespace SportsInPL.Controllers
         private string GetCurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
         #region Post Management
-
-        // 1. Create Post (Multipart for Image/Video uploads)
+        //1
         [HttpPost]
-        [RequestSizeLimit(100_000_000)] // 100MB Limit for video uploads
-        //[RequestSizeLimit(100_000_000)]
-        public async Task<IActionResult> Create([FromForm] PostCreateDto model)
+        [RequestSizeLimit(300_000_000)] // 300 MB Limit for video uploads
+        public async Task<IActionResult> Create([FromForm] PostDetailsFormDto model)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
@@ -35,103 +34,145 @@ namespace SportsInPL.Controllers
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
-        // 2. Get Post by ID (Includes TopLikers and TopComments)
+
+        //2
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
+        public async Task<IActionResult> GetById(Guid id)
         {
             var post = await _postService.GetPostByIdAsync(id, GetCurrentUserId());
-            return post != null ? Ok(post) : NotFound("Post not found.");
+            return post != null ? Ok(post) : NotFound(AuthResponseDto.Failure("Post not found or private."));
         }
 
-        // 3. Update Post
+        //3
         [HttpPut("{id}")]
-        [RequestSizeLimit(100_000_000)]
-        //[RequestSizeLimit(100_000_000)]
-        public async Task<IActionResult> Update(int id, [FromForm] PostUpdateDto model)
+        [RequestSizeLimit(300_000_000)]
+        public async Task<IActionResult> Update(Guid id, [FromForm] PostDetailsFormDto model)
         {
             var result = await _postService.UpdatePostAsync(id, model, GetCurrentUserId());
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
-        // 4. Soft Delete Post
+        //4
+        // Soft Delete Post
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(Guid id)
         {
             var result = await _postService.DeletePostAsync(id, GetCurrentUserId());
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
-        // 5. Home Feed (Ordered by latest)
-        [HttpGet("feed")]
-        public async Task<IActionResult> GetFeed()
+
+        //5
+        // (Activate/Deactivate)
+        [HttpPatch("{id}/toggle-visibility")]
+        public async Task<IActionResult> ToggleVisibility(Guid id)
         {
-            var posts = await _postService.GetAllPostsAsync(GetCurrentUserId());
-            return Ok(posts);
+            var result = await _postService.TogglePostActiveAsync(id, GetCurrentUserId());
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
-        // 6. Search & Filter by SportType Enum
-        [HttpGet("search")]
-        public async Task<IActionResult> Search([FromQuery] string? term, [FromQuery] int? sportTypeId)
+        #endregion
+
+        #region Feed, Profile & Search (The Unified Engine)
+
+
+        //6
+        // Home Feed & Search & Filter by SportType (Ordered by latest)
+        [HttpGet("feed")]
+        [AllowAnonymous] // Allow Visitors
+        public async Task<IActionResult> GetFeed(
+             [FromQuery] string? targetUserId,
+             [FromQuery] string? searchTerm,
+             [FromQuery] int? sportTypeId,
+             [FromQuery] bool onlyInactive = false,
+             [FromQuery] int page = 1,
+             [FromQuery] int size = 10)
         {
-            var results = await _postService.SearchAsync(term, sportTypeId, GetCurrentUserId());
-            return Ok(results);
+            var result = await _postService.GetDiscoveryFeedAsync(
+                currentUserId: User.Identity?.IsAuthenticated == true ? GetCurrentUserId() : "",
+                targetUserId: targetUserId,
+                fetchOnlyInactive: onlyInactive,
+                searchTerm: searchTerm,
+                sportTypeId: sportTypeId,
+                pageNumber: page,
+                pageSize: size);
+
+            return Ok(result);
         }
 
         #endregion
 
         #region Interactions (Likes & Comments)
 
-        // 7. Toggle Like (Add or Remove)
+        //7
+        // Toggle Like
         [HttpPost("{id}/like")]
-        public async Task<IActionResult> ToggleLike(int id)
+        public async Task<IActionResult> ToggleLike(Guid id)
         {
             var result = await _postService.ToggleLikeAsync(id, GetCurrentUserId());
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
-        // 8. Add New Comment
+
+        //8
         [HttpPost("{id}/comment")]
-        public async Task<IActionResult> AddComment(int id, [FromBody] CommentCreateDto model)
+        public async Task<IActionResult> AddComment(Guid id, [FromBody] string text)
         {
-            if (string.IsNullOrWhiteSpace(model.Text))
-                return BadRequest("Comment text cannot be empty.");
-
-            var result = await _postService.AddCommentAsync(id, GetCurrentUserId(), model.Text);
+            if (string.IsNullOrWhiteSpace(text)) return BadRequest("Text is required.");
+            var result = await _postService.AddCommentAsync(id, GetCurrentUserId(), text);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
-        // 9. Update Existing Comment (Missing Addition)
-        [HttpPut("comments/{commentId}")]
-        public async Task<IActionResult> UpdateComment(int commentId, [FromBody] CommentUpdateDto model)
-        {
-            var result = await _postService.UpdateCommentAsync(commentId, GetCurrentUserId(), model);
-            return result.IsSuccess ? Ok(result) : BadRequest(result);
-        }
 
-        // 10. Delete Comment (Missing Addition)
-        [HttpDelete("comments/{commentId}")]
-        public async Task<IActionResult> DeleteComment(int commentId)
-        {
-            var result = await _postService.DeleteCommentAsync(commentId, GetCurrentUserId());
-            return result.IsSuccess ? Ok(result) : BadRequest(result);
-        }
-
-        // 11. Get All Likes for UI Modal
+        //9
+        [AllowAnonymous]
         [HttpGet("{id}/likes")]
-        public async Task<IActionResult> GetLikes(int id)
+        public async Task<IActionResult> GetLikes(Guid id, [FromQuery] int page = 1, [FromQuery] int size = 20)
         {
-            var likes = await _postService.GetLikesAsync(id);
-            return Ok(likes);
+            var result = await _postService.GetPostLikesPagedAsync(id, page, size);
+            return Ok(result);
         }
 
-        // 12. Get All Comments for UI Feed
+
+        //10
+        [AllowAnonymous]
         [HttpGet("{id}/comments")]
-        public async Task<IActionResult> GetComments(int id)
+        public async Task<IActionResult> GetComments(Guid id, [FromQuery] int page = 1, [FromQuery] int size = 10)
         {
-            var comments = await _postService.GetCommentsAsync(id);
-            return Ok(comments);
+            var result = await _postService.GetPostCommentsPagedAsync(id, page, size);
+            return Ok(result);
         }
 
         #endregion
+
+
+
+        #region Comment Management (Updates & Deletion)
+
+        //11
+        // Owner only
+        [HttpPut("comments/{commentId}")]
+        public async Task<IActionResult> UpdateComment(Guid commentId, [FromBody] CommentFormDto model)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            var result = await _postService.UpdateCommentAsync(commentId, GetCurrentUserId(), model);
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+
+        //12
+        // Owner only
+        [HttpDelete("comments/{commentId}")]
+        public async Task<IActionResult> DeleteComment(Guid commentId)
+        {
+            var result = await _postService.DeleteCommentAsync(commentId, GetCurrentUserId());
+
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        #endregion
+
     }
 }

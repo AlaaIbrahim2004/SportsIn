@@ -1,8 +1,5 @@
-﻿using SportsInBLL.DTOs;
-using SportsInBLL.DTOs.OpportunityDtos;
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+﻿using SportsInBLL.DTOs.OpportunityDtos;
+using SportsInBLL.DTOs.Shared;
 
 namespace SportsInBLL.Interfaces
 {
