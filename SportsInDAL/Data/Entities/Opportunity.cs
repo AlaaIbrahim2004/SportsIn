@@ -19,6 +19,7 @@ namespace SportsInDAL.Data.Entities
         public DateTime CreatedAt { get; set; }
         public DateTime EndDate { get; set; }
         public bool IsActive { get; set; }
+        public bool IsDeleted { get; set; }
 
         // Relationships
         public string PublisherId { get; set; } = null!;

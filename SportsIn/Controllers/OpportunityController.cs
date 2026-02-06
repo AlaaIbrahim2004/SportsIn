@@ -40,7 +40,8 @@ namespace SportsInPL.Controllers
             [FromQuery] int pageNumber = 1,
             [FromQuery] int pageSize = 10)
         {
-            var result = await _opportunityService.GetAllOpportunitiesAsync(searchTerm, sportTypeId, pageNumber, pageSize);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _opportunityService.GetAllOpportunitiesAsync(searchTerm, sportTypeId, pageNumber, pageSize,userId);
             return Ok(result);
         }
 
@@ -68,7 +69,8 @@ namespace SportsInPL.Controllers
         /// </summary>
         [Authorize(Roles = "Club,Coach,Institute")]
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] OpportunityDetailsFormDto model)
+        [RequestSizeLimit(100_000_000)]
+        public async Task<IActionResult> Create([FromForm] OpportunityDetailsFormDto model)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
@@ -87,7 +89,8 @@ namespace SportsInPL.Controllers
         /// </summary>
         [Authorize(Roles = "Club,Coach,Institute")]
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(Guid id, [FromBody] OpportunityDetailsFormDto model)
+        [RequestSizeLimit(100_000_000)]
+        public async Task<IActionResult> Update(Guid id, [FromForm] OpportunityDetailsFormDto model)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
@@ -104,6 +107,7 @@ namespace SportsInPL.Controllers
         /// Toggles the visibility (IsActive) of an opportunity.
         /// Useful for closing/reopening applications without deletion.
         /// </summary>
+        [Authorize(Roles = "Club,Coach,Institute")]
         [HttpPatch("{id}/toggle")]
         public async Task<IActionResult> ToggleVisibility(Guid id)
         {
@@ -116,21 +120,23 @@ namespace SportsInPL.Controllers
             return BadRequest(new { Message = "Failed to toggle visibility. Check if the opportunity has expired." });
         }
 
+
         /// <summary>
-        /// Deletes an opportunity (Soft Delete).
+        /// Deletes an opportunity(Soft Delete).
         /// Removes the record from the public feed but preserves it in the DB.
         /// </summary>
-        //[HttpDelete("{id}")]
-        //public async Task<IActionResult> Delete(Guid id)
-        //{
-        //    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        //    var result = await _opportunityService.DeleteOpportunityAsync(id, userId!);
+        [Authorize(Roles = "Club,Coach,Institute")]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(Guid id)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _opportunityService.DeleteOpportunityAsync(id, userId!);
 
-        //    if (result)
-        //        return Ok(new { Message = "Opportunity deleted successfully" });
+            if (result)
+                return Ok(new { Message = "Opportunity deleted successfully" });
 
-        //    return BadRequest(new { Message = "Delete operation failed." });
-        //}
+            return BadRequest(new { Message = "Delete operation failed." });
+        }
 
         #endregion
 
@@ -157,6 +163,7 @@ namespace SportsInPL.Controllers
         /// Can be filtered by status (All, Pending, Accepted, Rejected).
         /// </summary>
         [HttpGet("{id}/applicants")]
+        [Authorize(Roles = "Club,Coach,Institute")]
         public async Task<IActionResult> GetApplicants(
             Guid id,
             [FromQuery] string? status,
@@ -164,7 +171,26 @@ namespace SportsInPL.Controllers
             [FromQuery] int pageSize = 10)
         {
             // Identity check is handled within the service for extra security
-            var result = await _opportunityService.GetOpportunityApplicantsAsync(id, status, pageNumber, pageSize);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _opportunityService.GetOpportunityApplicantsAsync(id, status, pageNumber, pageSize,userId!);
+            return Ok(result);
+        }
+
+        [Authorize(Roles = "Club,Admin,Coach")]
+        [HttpGet("my-active")]
+        public async Task<IActionResult> GetMyActiveOpportunities([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _opportunityService.GetPublisherActiveOpportunitiesAsync(userId!, page, pageSize);
+            return Ok(result);
+        }
+
+        [Authorize(Roles = "Club,Admin,Coach")]
+        [HttpGet("my-inactive")]
+        public async Task<IActionResult> GetMyInactiveOpportunities([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _opportunityService.GetPublisherInactiveOpportunitiesAsync(userId!, page, pageSize);
             return Ok(result);
         }
 
@@ -173,6 +199,7 @@ namespace SportsInPL.Controllers
         /// Accepts "Accepted" or "Rejected" as status values.
         /// </summary>
         [HttpPatch("applications/{applicationId}/status")]
+        [Authorize(Roles = "Club,Coach,Institute")]
         public async Task<IActionResult> ProcessApplication(int applicationId, [FromQuery] string status)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

@@ -23,5 +23,8 @@ namespace SportsInDAL.Data.Entities
 
         // Status of the application (e.g., Pending, Accepted, Rejected)
         public string Status { get; set; } = null!;
+
+        public bool IsDeleted { get; set; }
+
     }
 }

@@ -32,6 +32,11 @@ namespace SportsInDAL.Data.Configurations
             builder.Property(ap => ap.AppliedDate)
                    .HasDefaultValueSql("GETUTCDATE()");
 
+
+            builder.Property(o => o.IsDeleted)
+                .IsRequired()
+                .HasDefaultValue(false);
+
             // 5. Relationships & Delete Behavior
 
             // Cascade Delete: If an Opportunity is deleted, its applications are useless.

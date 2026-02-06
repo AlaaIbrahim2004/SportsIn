@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Microsoft.AspNetCore.Http;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
@@ -28,7 +29,9 @@ namespace SportsInBLL.DTOs.OpportunityDtos
         [Range(1, int.MaxValue, ErrorMessage = "Please select a valid Sport Type")]
         public int SportTypeId { get; set; }
 
+       
+        public IFormFile? MediaFile { get; set; }
         [Url(ErrorMessage = "Please enter a valid URL for the media")]
-        public string? MediaUrl { get; set; }
+        public string? uploadedMediaUrl {  get; set; }
     }
 }

@@ -18,17 +18,19 @@ namespace SportsInBLL.Services
     public class OpportunityService : IOpportunityService
     {
         private readonly IUnitOfWork _unitOfWork;
-
-        public OpportunityService(IUnitOfWork unitOfWork)
+        private readonly ICloudinaryService _cloudinaryService;
+        public OpportunityService(IUnitOfWork unitOfWork
+            ,ICloudinaryService cloudinaryService)
         {
             _unitOfWork = unitOfWork;
+            _cloudinaryService = cloudinaryService;
         }
 
         /// <summary>
         /// Gets a paginated list of opportunities for the main feed.
         /// Returning OpportunityReadDto (Lightweight version).
         /// </summary>
-        public async Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize)
+        public async Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize, string userId)
         {
             try
             {
@@ -60,8 +62,11 @@ namespace SportsInBLL.Services
                     {
                         Id = o.Id,
                         Title = o.Title,
-                        PublisherName = o.Publisher.Name.FirstName,
-                        MediaUrl = o.MediaUrl
+                        MediaUrl = o.MediaUrl,
+                        PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                        CreatedAt = o.CreatedAt,
+                        // Flag to help mobile UI decide which buttons to show
+                        IsOwner = userId != null && o.PublisherId == userId
                     })
                     .ToListAsync();
 
@@ -116,7 +121,7 @@ namespace SportsInBLL.Services
                         Requirements = o.Requirements!,
                         EndDate = o.EndDate,
                         SportTypeId = o.SportTypeId,
-                        MediaUrl = o.MediaUrl
+                        uploadedMediaUrl = o.MediaUrl
                     }).FirstOrDefaultAsync();
             }
             catch
@@ -168,14 +173,18 @@ namespace SportsInBLL.Services
             }
         }
 
-        public async Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize)
+        public async Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize,string currentUserId)
         {
             try
             {
+                var isOwner = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .AnyAsync(o => o.Id == opportunityId && o.PublisherId == currentUserId);
+
+                if (!isOwner) return new PagedResultDto<OpportunityApplicationDto>(); // Return empty or throw Unauthorized
+
                 var query = _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
                     .AsNoTracking()
-                    .Where(ap => ap.OpportunityId == opportunityId);
-
+                    .Where(ap => ap.OpportunityId == opportunityId); 
                 // Filter by status (Accepted, Rejected, Pending) for the Figma tabs
                 if (!string.IsNullOrWhiteSpace(status))
                     query = query.Where(ap => ap.Status == status);
@@ -224,7 +233,8 @@ namespace SportsInBLL.Services
             {
                 var validStatuses = new[] { "Accepted", "Rejected", "Pending" };
                 var matchedStatus = validStatuses.FirstOrDefault(s => s.Equals(status, StringComparison.OrdinalIgnoreCase));
-
+                // 
+                if (matchedStatus == null) return false; 
                 // 2. Fetch application with its Opportunity to verify ownership
                 var application = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
                     .Include(ap => ap.Opportunity)
@@ -270,6 +280,17 @@ namespace SportsInBLL.Services
 
                 if (opportunity == null || opportunity.PublisherId != currentUserId)
                     return false;
+                if (model.MediaFile != null)
+                {
+                    if (model.MediaFile.ContentType.StartsWith("video/"))
+                        opportunity.MediaUrl = await _cloudinaryService.UploadVideoAsync(model.MediaFile);
+                    else if (model.MediaFile.ContentType.StartsWith("image/"))
+                        opportunity.MediaUrl = await _cloudinaryService.UploadImageAsync(model.MediaFile);
+                }
+                else if (!string.IsNullOrEmpty(model.uploadedMediaUrl))
+                {
+                    opportunity.MediaUrl = model.uploadedMediaUrl;
+                }
                 // Extra Validation: EndDate must be after the original record's CreatedAt
                 if (model.EndDate <= opportunity.CreatedAt)
                     return false;
@@ -279,7 +300,7 @@ namespace SportsInBLL.Services
                 opportunity.Requirements = model.Requirements;
                 opportunity.EndDate = model.EndDate;
                 opportunity.SportTypeId = model.SportTypeId;
-                opportunity.MediaUrl = model.MediaUrl;
+                opportunity.MediaUrl = model.uploadedMediaUrl;
 
                 _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
                 return await _unitOfWork.CompleteAsync() > 0;
@@ -299,8 +320,22 @@ namespace SportsInBLL.Services
                 if (string.IsNullOrWhiteSpace(model.Title))
                     return false;
 
+                string? uploadedMediaUrl = null;
+                if (model.MediaFile != null)
+                {
+                    // بنعرف نوع الملف عشان نختار نرفعه كصورة ولا فيديو
+                    if (model.MediaFile.ContentType.StartsWith("video/"))
+                    {
+                        uploadedMediaUrl = await _cloudinaryService.UploadVideoAsync(model.MediaFile);
+                    }
+                    else if (model.MediaFile.ContentType.StartsWith("image/"))
+                    {
+                        uploadedMediaUrl = await _cloudinaryService.UploadImageAsync(model.MediaFile);
+                    }
+                }
+              
                 // 2. CK_Opportunity_SportTypeId_Positive
-                if (model.SportTypeId <= 0)
+                if (model.SportTypeId <= 0 || model.SportTypeId>5)
                     return false;
 
                 // 3. CK_Opportunity_EndDate_After_CreatedAt
@@ -317,7 +352,7 @@ namespace SportsInBLL.Services
                     Requirements = model.Requirements,
                     EndDate = model.EndDate,
                     SportTypeId = model.SportTypeId,
-                    MediaUrl = model.MediaUrl,
+                    MediaUrl = model.uploadedMediaUrl,
                     PublisherId = currentUserId,
                     CreatedAt = DateTime.UtcNow,
                     IsActive = true // Active by default on creation
@@ -330,6 +365,92 @@ namespace SportsInBLL.Services
             {
                 return false;
             }
+        }
+        public async Task<bool> DeleteOpportunityAsync(Guid opportunityId, string currentUserId)
+        {
+            try
+            {
+                // 1. Verify ownership and existence
+                var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .FirstOrDefaultAsync(o => o.Id == opportunityId);
+
+                if (opportunity == null || opportunity.PublisherId != currentUserId)
+                    return false;
+
+                // 2. Cascade Soft Delete: Mark all related applications as deleted
+                // This prevents "Ghost Applications" from appearing in player feeds
+                var applications = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
+                    .Where(ap => ap.OpportunityId == opportunityId)
+                    .ToListAsync();
+
+                foreach (var app in applications)
+                {
+                    app.IsDeleted = true;
+                    _unitOfWork.GetRepository<OpportunityApplication>().Update(app);
+                }
+
+                // 3. Mark the opportunity itself as deleted
+                opportunity.IsDeleted = true;
+                _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
+
+                // 4. Save all changes in a single database transaction
+                return await _unitOfWork.CompleteAsync() > 0;
+            }
+            catch (Exception)
+            {
+                // Log exception if logging service is available
+                return false;
+            }
+        }
+
+
+        /// <summary>
+        /// Gets active opportunities published by a specific user.
+        /// </summary>
+        public async Task<PagedResultDto<OpportunityReadDto>> GetPublisherActiveOpportunitiesAsync(string userId, int pageNumber, int pageSize)
+        {
+            return await GetPublisherOpportunitiesByStatusAsync(userId, true, pageNumber, pageSize);
+        }
+
+        /// <summary>
+        /// Gets inactive (paused) opportunities published by a specific user.
+        /// </summary>
+        public async Task<PagedResultDto<OpportunityReadDto>> GetPublisherInactiveOpportunitiesAsync(string userId, int pageNumber, int pageSize)
+        {
+            return await GetPublisherOpportunitiesByStatusAsync(userId, false, pageNumber, pageSize);
+        }
+
+        /// <summary>
+        /// Shared logic for publisher dashboard queries to maintain DRY principle.
+        /// </summary>
+        private async Task<PagedResultDto<OpportunityReadDto>> GetPublisherOpportunitiesByStatusAsync(string userId, bool isActive, int pageNumber, int pageSize)
+        {
+            try
+            {
+                var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .AsNoTracking()
+                    .Where(o => o.PublisherId == userId && o.IsActive == isActive);
+
+                var totalCount = await query.CountAsync();
+
+                var items = await query
+                    .OrderByDescending(o => o.CreatedAt)
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .Select(o => new OpportunityReadDto
+                    {
+                        Id = o.Id,
+                        Title = o.Title,
+                        MediaUrl = o.MediaUrl,
+                        PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                        CreatedAt = o.CreatedAt,
+                        IsOwner = true // Since this is the publisher's dashboard
+                    })
+                    .ToListAsync();
+
+                return new PagedResultDto<OpportunityReadDto> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
+            }
+            catch { return new PagedResultDto<OpportunityReadDto> { PageNumber = pageNumber, PageSize = pageSize }; }
         }
 
         #endregion
