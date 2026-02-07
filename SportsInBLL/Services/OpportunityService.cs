@@ -163,7 +163,7 @@ namespace SportsInBLL.Services
             }
         }
 
-        public async Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize)
+        public async Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize, string currentUserId)
         {
             try
             {

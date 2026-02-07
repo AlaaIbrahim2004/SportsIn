@@ -164,7 +164,8 @@ namespace SportsInPL.Controllers
             [FromQuery] int pageSize = 10)
         {
             // Identity check is handled within the service for extra security
-            var result = await _opportunityService.GetOpportunityApplicantsAsync(id, status, pageNumber, pageSize);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _opportunityService.GetOpportunityApplicantsAsync(id, status, pageNumber, pageSize,userId);
             return Ok(result);
         }
 
