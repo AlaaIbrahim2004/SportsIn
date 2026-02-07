@@ -28,7 +28,11 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<PostLike> PostLikes { get; set; }
         public DbSet<PostComment> PostComments { get; set; }
 
+        // Activity Log
         public DbSet<ActivityLog> ActivityLogs { get; set; }
+
+        // Achievement
+        public DbSet<Achievement> Achievements { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SportsInBLL.Interfaces;
+using SportsInBLL.Mappings;
 using SportsInBLL.Services;
 using SportsInBLL.Settings;
 using SportsInDAL.Data;
@@ -146,10 +147,18 @@ builder.Services.AddTransient<IEmailSender, EmailSender>();
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("CloudinarySettings"));
 
 // Services
+//builder.Services.AddAutoMapper(typeof(MappingProfile));
+//builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
+
+builder.Services.AddAutoMapper(cfg =>
+{
+    cfg.AddMaps(typeof(MappingProfile).Assembly);
+});
+
 builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
 builder.Services.AddScoped<IPostService, PostService>();
 builder.Services.AddScoped<IOpportunityService, OpportunityService>();
-
+builder.Services.AddScoped<IAchievementService, AchievementService>();
 
 
 var app = builder.Build();

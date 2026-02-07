@@ -17,11 +17,11 @@ namespace SportsInDAL.Data.Configurations
 
             builder.Property(p => p.Title)
                    .IsRequired()
-                   .HasMaxLength(100);
+                   .HasMaxLength(200);
 
             builder.Property(p => p.Description)
                    .IsRequired()
-                   .HasMaxLength(300);
+                   .HasMaxLength(700);
 
             builder.Property(o => o.CreatedAt)
                    .IsRequired()
