@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Profile;
 
 namespace SportsInDAL.Data.DBContexts
 {
@@ -22,6 +23,8 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<Certification> Certifications { get; set; }
         public DbSet<Opportunity> Opportunities { get; set; }
         public DbSet<OpportunityApplication> OpportunityApplications { get; set; }
+        public DbSet<UserFollower> UserFollowers { get; set; }
+        public DbSet<UserConnection> UserConnections { get; set; }  
 
         // Post
         public DbSet<Post> Posts { get; set; }

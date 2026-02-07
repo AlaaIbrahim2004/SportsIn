@@ -179,7 +179,7 @@ namespace SportsInBLL.Services
 
                 var query = _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
                     .AsNoTracking()
-                    .Where(ap => ap.OpportunityId == opportunityId);
+                    .Where(ap => ap.OpportunityId == opportunityId && ap.Status!= "Accepted" && ap.Status!= "Rejected");
 
                 // Filter by status (Accepted, Rejected, Pending) for the Figma tabs
                 if (!string.IsNullOrWhiteSpace(status))

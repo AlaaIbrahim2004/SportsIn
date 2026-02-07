@@ -268,6 +268,9 @@ namespace SportsInDAL.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("Bio")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
@@ -787,6 +790,47 @@ namespace SportsInDAL.Migrations
                     b.ToTable("PostLikes");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Profile.UserConnection", b =>
+                {
+                    b.Property<string>("SenderId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ReceiverId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("ActionDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("SenderId", "ReceiverId");
+
+                    b.HasIndex("ReceiverId");
+
+                    b.ToTable("UserConnections");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Profile.UserFollower", b =>
+                {
+                    b.Property<string>("ObserverId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("TargetId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ObserverId", "TargetId");
+
+                    b.HasIndex("TargetId");
+
+                    b.ToTable("UserFollowers");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Scout", b =>
                 {
                     b.Property<int>("ScoutId")
@@ -1133,6 +1177,44 @@ namespace SportsInDAL.Migrations
                     b.Navigation("AppUser");
 
                     b.Navigation("Post");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Profile.UserConnection", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "Receiver")
+                        .WithMany()
+                        .HasForeignKey("ReceiverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Receiver");
+
+                    b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Profile.UserFollower", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "Observer")
+                        .WithMany()
+                        .HasForeignKey("ObserverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "Target")
+                        .WithMany()
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Observer");
+
+                    b.Navigation("Target");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Scout", b =>

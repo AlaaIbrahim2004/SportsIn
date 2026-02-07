@@ -15,6 +15,7 @@ namespace SportsInDAL.Data.Entities
         public virtual Institute? InstituteProfile { get; set; }
         public string? ProfilePicture { get; set; }
         public bool IsAgree { get; set; }
+        public string? Bio { get; set; }
 
         // New adds
         public string? PasswordResetCode { get; set; }
