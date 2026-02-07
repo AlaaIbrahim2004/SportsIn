@@ -9,7 +9,7 @@ namespace SportsInBLL.DTOs.OpportunityDtos
     public class OpportunityApplicationDto
 
     {// Unique ID for the application record itself (The junction table ID)
-        public int ApplicationId { get; set; }
+        public Guid ApplicationId { get; set; }
 
         // The User ID of the person who applied
         public string ApplicantId { get; set; } = null!;

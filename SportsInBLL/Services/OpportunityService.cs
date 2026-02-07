@@ -213,7 +213,7 @@ namespace SportsInBLL.Services
 
 
 
-        public async Task<bool> UpdateApplicationStatusAsync(int applicationId, string status, string currentUserId)
+        public async Task<bool> UpdateApplicationStatusAsync(Guid applicationId, string status, string currentUserId)
         {
             try
             {

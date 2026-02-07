@@ -488,11 +488,9 @@ namespace SportsInDAL.Migrations
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.OpportunityApplication", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("ApplicantId")
                         .IsRequired()

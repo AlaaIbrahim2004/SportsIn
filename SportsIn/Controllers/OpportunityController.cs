@@ -173,7 +173,8 @@ namespace SportsInPL.Controllers
         /// Accepts "Accepted" or "Rejected" as status values.
         /// </summary>
         [HttpPatch("applications/{applicationId}/status")]
-        public async Task<IActionResult> ProcessApplication(int applicationId, [FromQuery] string status)
+        [Authorize(Roles = "Club,Coach,Institute")]
+        public async Task<IActionResult> ProcessApplication(Guid applicationId, [FromQuery] string status)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var result = await _opportunityService.UpdateApplicationStatusAsync(applicationId, status, userId!);
