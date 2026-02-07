@@ -158,6 +158,9 @@ builder.Services.AddAutoMapper(cfg =>
 builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
 builder.Services.AddScoped<IPostService, PostService>();
 builder.Services.AddScoped<IOpportunityService, OpportunityService>();
+builder.Services.AddScoped<ISocialService, SocialService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
+
 builder.Services.AddScoped<IAchievementService, AchievementService>();
 
 

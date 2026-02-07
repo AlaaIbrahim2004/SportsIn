@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.Profile_DTOs;
+using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Profile;
@@ -14,7 +15,7 @@ using System.Threading.Tasks;
 
 namespace SportsInBLL.Services
 {
-    public class ProfileService
+    public class ProfileService:IProfileService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly UserManager<AppUser> _userManager;

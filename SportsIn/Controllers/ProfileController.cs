@@ -38,7 +38,7 @@ namespace SportsInPL.Controllers
             return Ok(profile);
         }
 
-        [HttpPut("me")]
+        [HttpPut("Update")]
         public async Task<IActionResult> UpdateProfile([FromBody] UserProfileDto model)
         {
            
