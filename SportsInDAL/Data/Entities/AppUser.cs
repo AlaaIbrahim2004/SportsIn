@@ -17,12 +17,15 @@ namespace SportsInDAL.Data.Entities
         public bool IsAgree { get; set; }
         public string? Bio { get; set; }
 
-        // --- ★★★ الإضافات الجديدة ---
+        // New adds
         public string? PasswordResetCode { get; set; }
         public DateTime? ResetCodeExpiry { get; set; }
 
         // Posts
         public virtual ICollection<Post> Posts { get; set; } = new HashSet<Post>();
+
+        // Achievements
+        public virtual ICollection<Achievement> Achievements { get; set; } = new HashSet<Achievement>();
 
     }
 }
