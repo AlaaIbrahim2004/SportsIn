@@ -32,7 +32,7 @@ namespace SportsInPL.Controllers
         /// Supports filtering by search term and sport type.
         /// Accessible without login (Optional).
         /// </summary>
-        [AllowAnonymous]
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetFeed(
             [FromQuery] string? searchTerm,
@@ -41,7 +41,7 @@ namespace SportsInPL.Controllers
             [FromQuery] int pageSize = 10)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var result = await _opportunityService.GetAllOpportunitiesAsync(searchTerm, sportTypeId, pageNumber, pageSize,userId);
+            var result = await _opportunityService.GetAllOpportunitiesAsync(searchTerm, sportTypeId, pageNumber, pageSize, userId!);
             return Ok(result);
         }
 
@@ -67,7 +67,7 @@ namespace SportsInPL.Controllers
         /// Creates a new sports opportunity.
         /// Limited to verified organizations and coaches.
         /// </summary>
-        [Authorize(Roles = "Club,Coach,Institute")]
+        [Authorize(Roles = "Club,Coach,Institute,Scout")]
         [HttpPost]
         [RequestSizeLimit(100_000_000)]
         public async Task<IActionResult> Create([FromForm] OpportunityDetailsFormDto model)
@@ -87,7 +87,7 @@ namespace SportsInPL.Controllers
         /// Updates an existing opportunity.
         /// Only the original publisher can modify the record.
         /// </summary>
-        [Authorize(Roles = "Club,Coach,Institute")]
+        [Authorize(Roles = "Club,Coach,Institute,Scout")]
         [HttpPut("{id}")]
         [RequestSizeLimit(100_000_000)]
         public async Task<IActionResult> Update(Guid id, [FromForm] OpportunityDetailsFormDto model)
@@ -107,7 +107,7 @@ namespace SportsInPL.Controllers
         /// Toggles the visibility (IsActive) of an opportunity.
         /// Useful for closing/reopening applications without deletion.
         /// </summary>
-        [Authorize(Roles = "Club,Coach,Institute")]
+        [Authorize(Roles = "Club,Coach,Institute,Scout")]
         [HttpPatch("{id}/toggle")]
         public async Task<IActionResult> ToggleVisibility(Guid id)
         {
@@ -125,7 +125,7 @@ namespace SportsInPL.Controllers
         /// Deletes an opportunity(Soft Delete).
         /// Removes the record from the public feed but preserves it in the DB.
         /// </summary>
-        [Authorize(Roles = "Club,Coach,Institute")]
+        [Authorize(Roles = "Club,Coach,Institute,Scout")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
@@ -163,7 +163,7 @@ namespace SportsInPL.Controllers
         /// Can be filtered by status (All, Pending, Accepted, Rejected).
         /// </summary>
         [HttpGet("{id}/applicants")]
-        [Authorize(Roles = "Club,Coach,Institute")]
+        [Authorize(Roles = "Club,Coach,Institute,Scout")]
         public async Task<IActionResult> GetApplicants(
             Guid id,
             [FromQuery] string? status,
@@ -172,11 +172,11 @@ namespace SportsInPL.Controllers
         {
             // Identity check is handled within the service for extra security
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var result = await _opportunityService.GetOpportunityApplicantsAsync(id, status, pageNumber, pageSize,userId!);
+            var result = await _opportunityService.GetOpportunityApplicantsAsync(id, status, pageNumber, pageSize, userId!);
             return Ok(result);
         }
 
-        [Authorize(Roles = "Club,Admin,Coach")]
+        [Authorize(Roles = "Club,Admin,Coach,Scout")]
         [HttpGet("my-active")]
         public async Task<IActionResult> GetMyActiveOpportunities([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
         {
@@ -185,7 +185,7 @@ namespace SportsInPL.Controllers
             return Ok(result);
         }
 
-        [Authorize(Roles = "Club,Admin,Coach")]
+        [Authorize(Roles = "Club,Admin,Coach,Scout")]
         [HttpGet("my-inactive")]
         public async Task<IActionResult> GetMyInactiveOpportunities([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
         {
@@ -199,8 +199,8 @@ namespace SportsInPL.Controllers
         /// Accepts "Accepted" or "Rejected" as status values.
         /// </summary>
         [HttpPatch("applications/{applicationId}/status")]
-        [Authorize(Roles = "Club,Coach,Institute")]
-        public async Task<IActionResult> ProcessApplication(int applicationId, [FromQuery] string status)
+        [Authorize(Roles = "Club,Coach,Institute,Scout")]
+        public async Task<IActionResult> ProcessApplication(Guid applicationId, [FromQuery] string status)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var result = await _opportunityService.UpdateApplicationStatusAsync(applicationId, status, userId!);

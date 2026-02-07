@@ -25,8 +25,8 @@ namespace SportsInDAL.Data.Configurations
             // 3. Status Constraints
             builder.Property(ap => ap.Status)
                    .IsRequired()
-                   .HasMaxLength(20)
-                   .HasDefaultValue("Pending");
+                       .HasMaxLength(20)
+                       .HasDefaultValue("Pending");
 
             // 4. Default Date
             builder.Property(ap => ap.AppliedDate)
@@ -37,8 +37,7 @@ namespace SportsInDAL.Data.Configurations
                 .IsRequired()
                 .HasDefaultValue(false);
 
-            // 5. Relationships & Delete Behavior
-
+            //   5.Relationships & Delete Behavior
             // Cascade Delete: If an Opportunity is deleted, its applications are useless.
             builder.HasOne(ap => ap.Opportunity)
                    .WithMany()
@@ -48,9 +47,11 @@ namespace SportsInDAL.Data.Configurations
             // NoAction/Restrict: To avoid "Multiple Cascade Paths" error in SQL Server.
             // Also prevents losing club records if a user accidentally deletes their account.
             builder.HasOne(ap => ap.Applicant)
-                   .WithMany()
-                   .HasForeignKey(ap => ap.ApplicantId)
-                   .OnDelete(DeleteBehavior.NoAction);
+                               .WithMany()
+                               .HasForeignKey(ap => ap.ApplicantId)
+                               .OnDelete(DeleteBehavior.NoAction);
+
+            builder.HasQueryFilter(o => !o.IsDeleted);
         }
     }
 }

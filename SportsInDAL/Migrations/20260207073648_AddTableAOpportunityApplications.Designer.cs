@@ -9,11 +9,11 @@ using SportsInDAL.Data.DBContexts;
 
 #nullable disable
 
-namespace SportsInDAL.Data.Migrations
+namespace SportsInDAL.Migrations
 {
     [DbContext(typeof(ApplicationDBContext))]
-    [Migration("20260206230955_FixOpportunityApplicationIdType")]
-    partial class FixOpportunityApplicationIdType
+    [Migration("20260207073648_AddTableAOpportunityApplications")]
+    partial class AddTableAOpportunityApplications
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -160,35 +160,45 @@ namespace SportsInDAL.Data.Migrations
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.ActivityLog", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("ActionType")
                         .HasColumnType("int");
 
                     b.Property<string>("AdditionalInfo")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("AppUserId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
-                    b.Property<int>("EntityId")
-                        .HasColumnType("int");
+                    b.Property<string>("EntityId")
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<int>("EntityType")
                         .HasColumnType("int");
 
-                    b.Property<int>("ParentEntityId")
-                        .HasColumnType("int");
+                    b.Property<string>("ParentEntityId")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("Timestamp")
-                        .HasColumnType("datetime2");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AppUserId")
+                        .HasDatabaseName("IX_Activity_User");
+
+                    b.HasIndex("Timestamp")
+                        .HasDatabaseName("IX_Activity_Timeline");
+
+                    b.HasIndex("EntityType", "EntityId")
+                        .HasDatabaseName("IX_Activity_Target_Lookup");
 
                     b.ToTable("ActivityLogs");
                 });
@@ -565,39 +575,47 @@ namespace SportsInDAL.Data.Migrations
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Post", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AppUserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("MediaUrl")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("SportType")
+                    b.Property<int>("SportTypeId")
                         .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -606,36 +624,55 @@ namespace SportsInDAL.Data.Migrations
 
                     b.HasIndex("AppUserId");
 
-                    b.ToTable("Posts");
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_Post_CreatedAt_Sort");
+
+                    b.HasIndex("IsActive")
+                        .HasDatabaseName("IX_Post_Feed_Filter");
+
+                    b.HasIndex("SportTypeId");
+
+                    b.HasIndex("Title")
+                        .HasDatabaseName("IX_Post_Title_Search");
+
+                    b.ToTable("Posts", t =>
+                        {
+                            t.HasCheckConstraint("CK_Post_SportTypeId_Positive", "[SportTypeId] > 0");
+
+                            t.HasCheckConstraint("CK_Post_Title_NotEmpty", "LEN(TRIM([Title])) > 0");
+                        });
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.PostComment", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AppUserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
-                    b.Property<int>("PostId")
-                        .HasColumnType("int");
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Text")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -644,34 +681,40 @@ namespace SportsInDAL.Data.Migrations
 
                     b.HasIndex("AppUserId");
 
-                    b.HasIndex("PostId");
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_Comment_Latest");
+
+                    b.HasIndex("PostId")
+                        .HasDatabaseName("IX_Comment_PostId_Lookup");
 
                     b.ToTable("PostComments");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.PostLike", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AppUserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
-                    b.Property<int>("PostId")
-                        .HasColumnType("int");
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -680,7 +723,9 @@ namespace SportsInDAL.Data.Migrations
 
                     b.HasIndex("AppUserId");
 
-                    b.HasIndex("PostId");
+                    b.HasIndex("PostId", "AppUserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Post_User_Like");
 
                     b.ToTable("PostLikes");
                 });
@@ -805,6 +850,17 @@ namespace SportsInDAL.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.ActivityLog", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "AppUser")
+                        .WithMany()
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AppUser");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.AppUser", b =>
@@ -962,7 +1018,15 @@ namespace SportsInDAL.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SportsInDAL.Data.Entities.SportTypeEntity", "SportType")
+                        .WithMany()
+                        .HasForeignKey("SportTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("AppUser");
+
+                    b.Navigation("SportType");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.PostComment", b =>
@@ -970,7 +1034,7 @@ namespace SportsInDAL.Data.Migrations
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "AppUser")
                         .WithMany()
                         .HasForeignKey("AppUserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("SportsInDAL.Data.Entities.Post", "Post")
@@ -989,7 +1053,7 @@ namespace SportsInDAL.Data.Migrations
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "AppUser")
                         .WithMany()
                         .HasForeignKey("AppUserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("SportsInDAL.Data.Entities.Post", "Post")

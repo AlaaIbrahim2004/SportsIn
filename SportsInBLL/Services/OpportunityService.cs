@@ -168,7 +168,7 @@ namespace SportsInBLL.Services
             }
         }
 
-        public async Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize,string currentUserId)
+        public async Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize, string currentUserId)
         {
             try
             {
@@ -230,7 +230,7 @@ namespace SportsInBLL.Services
                 var validStatuses = new[] { "Accepted", "Rejected", "Pending" };
                 var matchedStatus = validStatuses.FirstOrDefault(s => s.Equals(status, StringComparison.OrdinalIgnoreCase));
                 // 
-                if (matchedStatus == null) return false; 
+                if (matchedStatus == null) return false;
                 // 2. Fetch application with its Opportunity to verify ownership
                 var application = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
                     .Include(ap => ap.Opportunity)
@@ -242,10 +242,10 @@ namespace SportsInBLL.Services
                 if (application.Opportunity.PublisherId != currentUserId) return false;
 
                 // 4. Performance Check: If the status is the same, no need to update
-                if (application.Status == status) return true;
+                if (application.Status == matchedStatus) return true;
 
                 // 5. Apply the change
-                application.Status = status;
+                application.Status = matchedStatus;
                 _unitOfWork.GetRepository<OpportunityApplication>().Update(application);
 
                 return await _unitOfWork.CompleteAsync() > 0;
@@ -266,7 +266,7 @@ namespace SportsInBLL.Services
                     return false;
 
                 // 2. CK_Opportunity_SportTypeId_Positive: Ensure valid positive ID
-                if (model.SportTypeId <= 0)
+                if (model.SportTypeId <= 0 || model.SportTypeId > 5)
                     return false;
 
                 if (model.EndDate <= DateTime.UtcNow)
@@ -319,7 +319,6 @@ namespace SportsInBLL.Services
                 string? uploadedMediaUrl = null;
                 if (model.MediaFile != null)
                 {
-                    // بنعرف نوع الملف عشان نختار نرفعه كصورة ولا فيديو
                     if (model.MediaFile.ContentType.StartsWith("video/"))
                     {
                         uploadedMediaUrl = await _cloudinaryService.UploadVideoAsync(model.MediaFile);
@@ -329,7 +328,11 @@ namespace SportsInBLL.Services
                         uploadedMediaUrl = await _cloudinaryService.UploadImageAsync(model.MediaFile);
                     }
                 }
-              
+                else if (!string.IsNullOrEmpty(model.uploadedMediaUrl))
+                {
+                    uploadedMediaUrl = model.uploadedMediaUrl;
+                }
+
                 // 2. CK_Opportunity_SportTypeId_Positive
                 if (model.SportTypeId <= 0 || model.SportTypeId>5)
                     return false;

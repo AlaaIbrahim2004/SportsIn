@@ -21,6 +21,7 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<CoachCertification> CoachCertification { get; set; }
         public DbSet<Certification> Certifications { get; set; }
         public DbSet<Opportunity> Opportunities { get; set; }
+        public DbSet<OpportunityApplication> OpportunityApplications { get; set; }
 
         // Post
         public DbSet<Post> Posts { get; set; }
