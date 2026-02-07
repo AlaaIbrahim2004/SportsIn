@@ -11,11 +11,11 @@ namespace SportsInBLL.DTOs.OpportunityDtos
     public class OpportunityDetailsFormDto
     {
         [Required(ErrorMessage = "Title is required")]
-        [StringLength(100, MinimumLength = 5, ErrorMessage = "Title must be between 5 and 100 characters")]
+        [StringLength(100, MinimumLength = 2, ErrorMessage = "Title must be between 2 and 100 characters")]
         public string Title { get; set; } = null!;
 
         [Required(ErrorMessage = "Description is required")]
-        [MinLength(20, ErrorMessage = "Description should be at least 20 characters long")]
+        [MinLength(10, ErrorMessage = "Description should be at least 10 characters long")]
         public string Description { get; set; } = null!;
 
         [Required(ErrorMessage = "Requirements are required")]
@@ -26,7 +26,7 @@ namespace SportsInBLL.DTOs.OpportunityDtos
         public DateTime EndDate { get; set; }
 
         [Required(ErrorMessage = "Sport Type is required")]
-        [Range(1, int.MaxValue, ErrorMessage = "Please select a valid Sport Type")]
+        [Range(1,5, ErrorMessage = "Please select a valid Sport Type From 1 to 5")]
         public int SportTypeId { get; set; }
 
        
