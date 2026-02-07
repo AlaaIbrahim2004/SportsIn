@@ -1,8 +1,5 @@
-﻿using SportsInBLL.DTOs;
-using SportsInBLL.DTOs.OpportunityDtos;
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+﻿using SportsInBLL.DTOs.OpportunityDtos;
+using SportsInBLL.DTOs.Shared;
 
 namespace SportsInBLL.Interfaces
 {
@@ -17,7 +14,7 @@ namespace SportsInBLL.Interfaces
         Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize, string userId);
         Task<bool> ApplyForOpportunityAsync(Guid opportunityId, string userId);
         Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize,string currentUserId);
-        Task<bool> UpdateApplicationStatusAsync(int applicationId, string status, string currentUserId);
+        Task<bool> UpdateApplicationStatusAsync(Guid applicationId, string status, string currentUserId);
         Task<bool> ToggleOpportunityActiveStatusAsync(Guid opportunityId, string currentUserId);
         Task<OpportunityDetailsFormDto?> GetOpportunityForEditAsync(Guid id);
         Task<bool> UpdateOpportunityAsync(Guid id, OpportunityDetailsFormDto model, string currentUserId);

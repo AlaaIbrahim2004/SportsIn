@@ -35,6 +35,49 @@ namespace SportsInDAL.Data.DBContexts
             builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
         }
 
+        /*
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            var entries = ChangeTracker.Entries<BaseEntity>();
 
+            foreach (var entry in entries)
+            {
+                switch (entry.State)
+                {
+                    case EntityState.Added:
+                        entry.Entity.CreatedAt = DateTime.UtcNow;
+                        entry.Entity.IsDeleted = false;
+                        break;
+
+                    case EntityState.Modified:
+                        entry.Entity.UpdatedAt = DateTime.UtcNow;
+                        break;
+
+                    case EntityState.Deleted:
+                        entry.State = EntityState.Modified;
+                        entry.Entity.IsDeleted = true;
+                        entry.Entity.DeletedAt = DateTime.UtcNow;
+
+                        if (entry.Entity is Post post)
+                        {
+                            if (post.Comments != null)
+                            {
+                                foreach (var comment in post.Comments)
+                                    comment.IsDeleted = true;
+                            }
+
+                            if (post.Likes != null)
+                            {
+                                foreach (var like in post.Likes)
+                                    like.IsDeleted = true;
+                            }
+                        }
+                        break;
+                }
+            }
+            return base.SaveChangesAsync(cancellationToken);
+        }
+
+       */
     }
 }

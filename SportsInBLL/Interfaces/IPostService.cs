@@ -1,26 +1,54 @@
 ﻿using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.Posts;
+using SportsInBLL.DTOs.Shared;
 
 namespace SportsInBLL.Interfaces
 {
     public interface IPostService
     {
-        Task<AuthResponseDto> CreatePostAsync(PostCreateDto model, string userId);
-        Task<PostResponseDto?> GetPostByIdAsync(int postId, string userId);
-        Task<IEnumerable<PostResponseDto>> GetAllPostsAsync(string currentUserId);
-        Task<AuthResponseDto> UpdatePostAsync(int postId, PostUpdateDto model, string userId);
-        Task<AuthResponseDto> DeletePostAsync(int postId, string userId);
-        Task<IEnumerable<PostResponseDto>> SearchAsync(string? term, int? sportId, string userId);
+        Task<AuthResponseDto> CreatePostAsync(PostDetailsFormDto model, string userId);
+
+        Task<PostResponseDto?> GetPostByIdAsync(Guid postId, string userId);
+
+        /* The Unified Feed Engine: Handles Discovery, Profile View, Search, all feed 
+           and Private Inactive posts for owners.
+        */
+        Task<PagedResultDto<PostResponseDto>> GetDiscoveryFeedAsync(
+            string currentUserId,
+            string? targetUserId = null,
+            bool fetchOnlyInactive = false,
+            string? searchTerm = null,
+            int? sportTypeId = null,
+            int pageNumber = 1,
+            int pageSize = 10);
+
+        /* Update post details (Only by Owner) */
+        Task<AuthResponseDto> UpdatePostAsync(Guid postId, PostDetailsFormDto model, string userId);
+
+        /* Soft delete post and its interactions (Only by Owner) */
+        Task<AuthResponseDto> DeletePostAsync(Guid postId, string userId);
+
+        /* Toggle post visibility between Active and Inactive (Only by Owner) */
+        Task<AuthResponseDto> TogglePostActiveAsync(Guid postId, string userId);
 
 
-        // Interactions
-        Task<AuthResponseDto> ToggleLikeAsync(int postId, string userId);
-        Task<AuthResponseDto> AddCommentAsync(int postId, string userId, string text);
-        Task<IEnumerable<LikerResponseDto>> GetLikesAsync(int postId);
-        Task<IEnumerable<CommentResponseDto>> GetCommentsAsync(int postId);
+        // --- Interactions (Likes & Comments) ---
 
-        // Comment Management
-        Task<AuthResponseDto> UpdateCommentAsync(int commentId, string userId, CommentUpdateDto model);
-        Task<AuthResponseDto> DeleteCommentAsync(int commentId, string userId);
+        Task<AuthResponseDto> ToggleLikeAsync(Guid postId, string userId);
+
+        Task<AuthResponseDto> AddCommentAsync(Guid postId, string userId, string text);
+
+        Task<PagedResultDto<LikerResponseDto>> GetPostLikesPagedAsync(Guid postId, int pageNumber, int pageSize);
+
+        Task<PagedResultDto<CommentResponseDto>> GetPostCommentsPagedAsync(Guid postId, int pageNumber, int pageSize);
+
+
+        // --- Comment Management ---
+
+        /* Edit an existing comment (Only by Author) */
+        Task<AuthResponseDto> UpdateCommentAsync(Guid commentId, string userId, CommentFormDto model);
+
+        /* Soft delete a comment (Only by Author) */
+        Task<AuthResponseDto> DeleteCommentAsync(Guid commentId, string userId);
     }
 }

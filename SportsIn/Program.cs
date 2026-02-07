@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,6 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
-using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -181,22 +181,20 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
-    var loggerFactory = services.GetRequiredService<ILoggerFactory>(); // <--- ããßä äÓÊÎÏã LoggerFactory
+    var loggerFactory = services.GetRequiredService<ILoggerFactory>();
     try
     {
         var logger = loggerFactory.CreateLogger<Program>();
-        logger.LogInformation("Attempting to seed roles..."); // ÑÓÇáÉ ÈÏÇíÉ
+        logger.LogInformation("Attempting to seed roles...");
 
-        // ÈääÇÏí ÇáÝÇäßÔä ÈÊÇÚÊäÇ
-        await SeedData.Initialize(services); // <--- Ãåã ÓØÑ
+        await SeedData.Initialize(services);
 
-        logger.LogInformation("Roles seeded successfully."); // ÑÓÇáÉ äÌÇÍ
+        logger.LogInformation("Roles seeded successfully.");
     }
     catch (Exception ex)
     {
         var logger = loggerFactory.CreateLogger<Program>();
         logger.LogError(ex, "An error occurred while seeding the roles.");
-        // ããßä äæÞÝ ÇáÃÈáßíÔä åäÇ áæ ÍÕá Error
         // throw;
     }
 }

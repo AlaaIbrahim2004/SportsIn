@@ -1,24 +1,23 @@
-﻿namespace SportsInBLL.DTOs.Posts
+﻿using SportsInBLL.DTOs.Shared; // المجلد الموحد للـ DTOs العامة
+
+namespace SportsInBLL.DTOs.Posts
 {
     public class PostResponseDto
     {
-        public int Id { get; set; }
-        public string Title { get; set; }
-        public string Description { get; set; }
-        public string? MediaUrl { get; set; } // link from Cloudinary
+        public Guid Id { get; set; }
+        public string Title { get; set; } = null!;
+        public string Description { get; set; } = null!;
+        public bool IsActive { get; set; }
+        public string? MediaUrl { get; set; }
         public DateTime CreatedAt { get; set; }
 
-        // User
-        public string AuthorName { get; set; }
-        public string? AuthorPicture { get; set; }
+        public UserSummaryDto Author { get; set; } = null!;
 
-        // Statistics
         public int LikesCount { get; set; }
         public int CommentsCount { get; set; }
         public bool IsLikedByCurrentUser { get; set; }
 
-        // 3 top first likes and comments
-        public List<UserSummaryDto> TopLikers { get; set; } = new();
-        public List<PostCommentResponseDto> TopComments { get; set; } = new();
+        public List<LikerResponseDto> TopLikers { get; set; } = new();
+        public List<CommentResponseDto> TopComments { get; set; } = new();
     }
 }

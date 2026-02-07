@@ -9,7 +9,7 @@ namespace SportsInDAL.Data.Entities
     /// </summary>
     public class OpportunityApplication
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
 
         // Foreign Key to Opportunity
         public Guid OpportunityId { get; set; }

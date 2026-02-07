@@ -1,14 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.OpportunityDtos;
+using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
-using SportsInDAL.Repositories.Interfaces;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace SportsInBLL.Services
 {
@@ -184,7 +179,8 @@ namespace SportsInBLL.Services
 
                 var query = _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
                     .AsNoTracking()
-                    .Where(ap => ap.OpportunityId == opportunityId); 
+                    .Where(ap => ap.OpportunityId == opportunityId);
+
                 // Filter by status (Accepted, Rejected, Pending) for the Figma tabs
                 if (!string.IsNullOrWhiteSpace(status))
                     query = query.Where(ap => ap.Status == status);
@@ -227,7 +223,7 @@ namespace SportsInBLL.Services
 
 
 
-        public async Task<bool> UpdateApplicationStatusAsync(int applicationId, string status, string currentUserId)
+        public async Task<bool> UpdateApplicationStatusAsync(Guid applicationId, string status, string currentUserId)
         {
             try
             {
