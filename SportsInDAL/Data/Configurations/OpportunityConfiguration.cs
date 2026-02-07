@@ -37,6 +37,10 @@ namespace SportsInDAL.Data.Configurations
                    .IsRequired()
                    .HasDefaultValue(true);
 
+            builder.Property(o=>o.IsDeleted)
+                .IsRequired()
+                .HasDefaultValue(false);
+
             // 3. Relationships
             builder.HasOne(o => o.Publisher)
                    .WithMany()
@@ -57,6 +61,8 @@ namespace SportsInDAL.Data.Configurations
 
             builder.HasIndex(o => new { o.IsActive, o.EndDate })
                    .HasDatabaseName("IX_Opportunity_Feed_Filter");
+
+            builder.HasQueryFilter(o => !o.IsDeleted);
 
             // 5. Database Level Check Constraints (Data Integrity)
             builder.ToTable(t =>

@@ -11,7 +11,7 @@ namespace SportsInBLL.Interfaces
         /// <summary>
         /// Retrieves a paginated list of summarized opportunities based on search and filter criteria.
         /// </summary>
-        Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize);
+        Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize, string userId);
         Task<bool> ApplyForOpportunityAsync(Guid opportunityId, string userId);
         Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize,string currentUserId);
         Task<bool> UpdateApplicationStatusAsync(Guid applicationId, string status, string currentUserId);
@@ -19,12 +19,12 @@ namespace SportsInBLL.Interfaces
         Task<OpportunityDetailsFormDto?> GetOpportunityForEditAsync(Guid id);
         Task<bool> UpdateOpportunityAsync(Guid id, OpportunityDetailsFormDto model, string currentUserId);
         Task<bool> CreateOpportunityAsync(OpportunityDetailsFormDto model, string currentUserId);
-        //Task<bool> DeleteOpportunityAsync(Guid opportunityId, string currentUserId);
-       // Task<PagedResultDto<OpportunityReadDto>> GetPublisherActiveOpportunitiesAsync(string userId, int pageNumber, int pageSize);
-        //Task<PagedResultDto<OpportunityReadDto>> GetPublisherInactiveOpportunitiesAsync(string userId, int pageNumber, int pageSize);
+        Task<bool> DeleteOpportunityAsync(Guid opportunityId, string currentUserId);
+        Task<PagedResultDto<OpportunityReadDto>> GetPublisherActiveOpportunitiesAsync(string userId, int pageNumber, int pageSize);
+        Task<PagedResultDto<OpportunityReadDto>> GetPublisherInactiveOpportunitiesAsync(string userId, int pageNumber, int pageSize);
     }
-        /// <summary>
-        /// Retrieves full detailed information for a specific opportunity.
-        /// </summary>
-        //Task<OpportunityDetailDto?> GetOpportunityByIdAsync(int id);
-    }
+    /// <summary>
+    /// Retrieves full detailed information for a specific opportunity.
+    /// </summary>
+    //Task<OpportunityDetailDto?> GetOpportunityByIdAsync(int id);
+}
