@@ -17,7 +17,7 @@ namespace SportsInDAL.Data.Configurations
             // 3. Property Configurations
             builder.Property(c => c.Text)
                    .IsRequired()
-                   .HasMaxLength(100);
+                   .HasMaxLength(200);
 
             builder.Property(c => c.CreatedAt)
                    .IsRequired()

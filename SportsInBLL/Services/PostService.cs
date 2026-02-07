@@ -173,7 +173,7 @@ namespace SportsInBLL.Services
             }
 
 
-            if (!string.IsNullOrWhiteSpace(targetUserId) && currentUserId == targetUserId)
+            if (!string.IsNullOrWhiteSpace(targetUserId))
             {
                 query = query.Where(p => p.AppUserId == targetUserId);
             }
