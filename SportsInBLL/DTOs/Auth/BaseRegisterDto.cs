@@ -28,5 +28,7 @@ namespace SportsInBLL.DTOs
 
         [Required(ErrorMessage = "User approval is required.")]
         public bool IsAgree { get; set; }
+
+        public string ? Image { get; set; }
     }
 }

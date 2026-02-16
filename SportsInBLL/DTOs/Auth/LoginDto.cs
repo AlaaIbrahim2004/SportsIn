@@ -12,5 +12,7 @@ namespace SportsInBLL.DTOs
         [Required(ErrorMessage = "Password is required.")]
         [StringLength(100, ErrorMessage = "Password must be at least {2} characters long.", MinimumLength = 8)]
         public string Password { get; set; } = string.Empty;
+
+       // public string? Image { get; set; }
     }
 }

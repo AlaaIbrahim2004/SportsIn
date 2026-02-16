@@ -101,12 +101,14 @@ namespace SportsInBLL.Services
 
 
 
-        public async Task<OpportunityDetailsFormDto?> GetOpportunityForEditAsync(Guid id)
+        public async Task<OpportunityDetailsFormDto?> GetOpportunityForEditAsync(Guid id,string userId)
         {
             try
             {
+                bool isAlreadyApplied = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
+                    .AnyAsync(a => a.OpportunityId == id && a.ApplicantId == userId);
                 // We project directly to the DTO. EF handles the Join for SportType automatically.
-                return await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                var OpportunityDetailsFormDto = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
                     .AsNoTracking()
                     .Where(o => o.Id == id)
                     .Select(o => new OpportunityDetailsFormDto
@@ -118,6 +120,9 @@ namespace SportsInBLL.Services
                         SportTypeId = o.SportTypeId,
                         uploadedMediaUrl = o.MediaUrl
                     }).FirstOrDefaultAsync();
+                OpportunityDetailsFormDto!.isAlreadyApplied= isAlreadyApplied;
+                return OpportunityDetailsFormDto;
+
             }
             catch
             {
@@ -179,11 +184,14 @@ namespace SportsInBLL.Services
 
                 var query = _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
                     .AsNoTracking()
-                    .Where(ap => ap.OpportunityId == opportunityId && ap.Status!= "Accepted" && ap.Status!= "Rejected");
+                    .Where(ap => ap.OpportunityId == opportunityId);
 
                 // Filter by status (Accepted, Rejected, Pending) for the Figma tabs
                 if (!string.IsNullOrWhiteSpace(status))
                     query = query.Where(ap => ap.Status == status);
+
+                else
+                    query = query.Where(ap => ap.Status == "Pending"); // Default to Pending if no status provided
 
                 var totalCount = await query.CountAsync();
 

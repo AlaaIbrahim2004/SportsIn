@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -33,5 +35,7 @@ namespace SportsInBLL.DTOs.OpportunityDtos
         public IFormFile? MediaFile { get; set; }
         [Url(ErrorMessage = "Please enter a valid URL for the media")]
         public string? uploadedMediaUrl {  get; set; }
+        [BindNever]
+        public bool isAlreadyApplied { get; set; }
     }
 }
