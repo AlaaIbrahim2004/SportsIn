@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
+using MimeKit.Encodings;
 using SportsInDAL.Data.Entities; // <-- لازم دي عشان IdentityResult
 
 namespace SportsInBLL.DTOs // <-- اتأكد إن الـ Namespace صح
@@ -32,6 +33,9 @@ namespace SportsInBLL.DTOs // <-- اتأكد إن الـ Namespace صح
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public DateTime? ExpiresAt { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Image { get; set; }
+        
 
         // --- 2. البيانات اللي هتتملي في حالة الفشل ---
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -52,7 +52,8 @@ namespace SportsInPL.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetDetails(Guid id)
         {
-            var result = await _opportunityService.GetOpportunityForEditAsync(id);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _opportunityService.GetOpportunityForEditAsync(id,userId!);
             if (result == null)
                 return NotFound(new { Message = "Opportunity not found" });
 

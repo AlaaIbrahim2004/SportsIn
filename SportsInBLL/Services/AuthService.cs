@@ -54,7 +54,8 @@ namespace SportsInBLL.Services
                 UserName = model.Email, // مهم للوجين
                 Location = model.Location,
                 Gender = model.Gender,
-                IsAgree=model.IsAgree 
+                IsAgree=model.IsAgree,
+                ProfilePicture=model.Image
             };
 
             var result = await _userManager.CreateAsync(user, model.Password);
@@ -94,7 +95,8 @@ namespace SportsInBLL.Services
                 UserName = model.Email,
                 Location = model.Location,
                 Gender = model.Gender,
-                IsAgree = model.IsAgree
+                IsAgree = model.IsAgree,
+                ProfilePicture = model.Image
             };
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
@@ -130,7 +132,8 @@ namespace SportsInBLL.Services
                 UserName = model.Email,
                 Location = model.Location,
                 Gender = model.Gender,
-                IsAgree = model.IsAgree
+                IsAgree = model.IsAgree,
+                ProfilePicture = model.Image
             };
 
             var result = await _userManager.CreateAsync(user, model.Password);
@@ -175,7 +178,8 @@ namespace SportsInBLL.Services
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
-                IsAgree = model.IsAgree
+                IsAgree = model.IsAgree,
+                ProfilePicture = model.Image
             };
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
@@ -218,7 +222,8 @@ namespace SportsInBLL.Services
                 Email = model.Email,
                 UserName = model.Email,
                 Location = model.Location,
-                IsAgree = model.IsAgree
+                IsAgree = model.IsAgree,
+                ProfilePicture = model.Image
             };
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
@@ -251,7 +256,8 @@ namespace SportsInBLL.Services
                 UserName = model.Email,
                 Location = model.Location,
                 Gender = model.Gender,
-                IsAgree = model.IsAgree
+                IsAgree = model.IsAgree,
+                ProfilePicture = model.Image
             };
 
             var result = await _userManager.CreateAsync(user, model.Password);
@@ -303,7 +309,8 @@ namespace SportsInBLL.Services
                 UserType = userType,
                 Email = user.Email!,
                 Name = user.Name,
-                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
+                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes),
+                //Image = user.ProfilePicture
             };
         }
 
