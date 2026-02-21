@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Profile;
 
 namespace SportsInDAL.Data.DBContexts
@@ -24,7 +25,7 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<Opportunity> Opportunities { get; set; }
         public DbSet<OpportunityApplication> OpportunityApplications { get; set; }
         public DbSet<UserFollower> UserFollowers { get; set; }
-        public DbSet<UserConnection> UserConnections { get; set; }  
+        public DbSet<UserConnection> UserConnections { get; set; }
 
         // Post
         public DbSet<Post> Posts { get; set; }
@@ -36,6 +37,15 @@ namespace SportsInDAL.Data.DBContexts
 
         // Achievement
         public DbSet<Achievement> Achievements { get; set; }
+
+
+        // Courses
+        public DbSet<Course> Courses { get; set; }
+        public DbSet<Lesson> Lessons { get; set; }
+        public DbSet<Enrollment> Enrollments { get; set; }
+        public DbSet<UserLessonProgress> UserLessonProgresses { get; set; }
+
+
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
