@@ -85,6 +85,7 @@ namespace SportsInBLL.Services
                     MediaUrl = p.MediaUrl,
                     IsActive = p.IsActive,
                     CreatedAt = p.CreatedAt,
+                    SportTypeId = p.SportTypeId,
 
                     Author = new UserSummaryDto
                     {
@@ -221,6 +222,7 @@ namespace SportsInBLL.Services
                     IsActive = p.IsActive,
                     MediaUrl = p.MediaUrl,
                     CreatedAt = p.CreatedAt,
+                    SportTypeId = p.SportTypeId,
 
                     Author = new UserSummaryDto
                     {

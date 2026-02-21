@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
 
 namespace SportsInDAL.Data.Entities
@@ -26,6 +27,10 @@ namespace SportsInDAL.Data.Entities
 
         // Achievements
         public virtual ICollection<Achievement> Achievements { get; set; } = new HashSet<Achievement>();
+
+        // Courses
+        public virtual ICollection<Enrollment> EnrolledCourses { get; set; } = new HashSet<Enrollment>();
+        public virtual ICollection<Course> CreatedCourses { get; set; } = new HashSet<Course>();
 
     }
 }

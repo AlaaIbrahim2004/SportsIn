@@ -10,6 +10,8 @@ namespace SportsInBLL.DTOs.Posts
         public bool IsActive { get; set; }
         public string? MediaUrl { get; set; }
         public DateTime CreatedAt { get; set; }
+        public int SportTypeId { get; set; }
+
 
         public UserSummaryDto Author { get; set; } = null!;
 
