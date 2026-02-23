@@ -1,9 +1,10 @@
-﻿using System.Reflection;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Chat;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Profile;
+using System.Reflection;
 
 namespace SportsInDAL.Data.DBContexts
 {
@@ -44,6 +45,12 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<Lesson> Lessons { get; set; }
         public DbSet<Enrollment> Enrollments { get; set; }
         public DbSet<UserLessonProgress> UserLessonProgresses { get; set; }
+
+
+        // Chat
+        public DbSet<Message> Messages { get; set; }
+        public DbSet<ChatGroup> ChatGroups { get; set; }
+        public DbSet<ChatGroupMember> ChatGroupMembers { get; set; }
 
 
 
