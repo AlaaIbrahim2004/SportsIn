@@ -163,6 +163,7 @@ builder.Services.AddScoped<IProfileService, ProfileService>();
 
 builder.Services.AddScoped<IAchievementService, AchievementService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
+builder.Services.AddScoped<IChatService, ChatService>();
 
 
 var app = builder.Build();
