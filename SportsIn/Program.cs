@@ -1,10 +1,10 @@
-﻿using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using SportsInBLL.Hubs;
 using SportsInBLL.Interfaces;
 using SportsInBLL.Mappings;
 using SportsInBLL.Services;
@@ -13,6 +13,7 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -165,6 +166,8 @@ builder.Services.AddScoped<IAchievementService, AchievementService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IChatService, ChatService>();
 
+builder.Services.AddSignalR();
+
 
 var app = builder.Build();
 
@@ -190,6 +193,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapHub<ChatHub>("/chatHub");
 
 // Create database
 using (var scope = app.Services.CreateScope())
