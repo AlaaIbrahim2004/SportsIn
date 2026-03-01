@@ -406,6 +406,28 @@ namespace SportsInBLL.Services
         /// <summary>
         /// Gets active opportunities published by a specific user.
         /// </summary>
+        public async Task<PagedResultDto<OpportunityReadDto>> GetTargetOpportunitiesAsync(string targetId, int pageNumber, int pageSize)
+        {
+           var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                .AsNoTracking()
+                .Where(o => o.PublisherId == targetId && o.IsActive);
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderByDescending(o => o.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(o => new OpportunityReadDto
+                {
+                    Id = o.Id,
+                    Title = o.Title,
+                    MediaUrl = o.MediaUrl,
+                    PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                    CreatedAt = o.CreatedAt,
+                    IsOwner = false // This is for viewing another user's profile
+                })
+                .ToListAsync();
+            return new PagedResultDto<OpportunityReadDto> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
+        }
         public async Task<PagedResultDto<OpportunityReadDto>> GetPublisherActiveOpportunitiesAsync(string userId, int pageNumber, int pageSize)
         {
             return await GetPublisherOpportunitiesByStatusAsync(userId, true, pageNumber, pageSize);

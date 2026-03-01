@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.OpportunityDtos;
@@ -176,7 +177,7 @@ namespace SportsInPL.Controllers
             return Ok(result);
         }
 
-        [Authorize(Roles = "Club,Admin,Coach,Scout")]
+        [Authorize()]
         [HttpGet("my-active")]
         public async Task<IActionResult> GetMyActiveOpportunities([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
         {
@@ -185,12 +186,20 @@ namespace SportsInPL.Controllers
             return Ok(result);
         }
 
-        [Authorize(Roles = "Club,Admin,Coach,Scout")]
+        [Authorize()]
         [HttpGet("my-inactive")]
         public async Task<IActionResult> GetMyInactiveOpportunities([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var result = await _opportunityService.GetPublisherInactiveOpportunitiesAsync(userId!, page, pageSize);
+            return Ok(result);
+        }
+
+        [Authorize()]
+        [HttpGet("{targetUserId}/Target")]
+        public async Task<IActionResult> GetTargetOpportunities(string targetUserId, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+        {
+            var result = await _opportunityService.GetTargetOpportunitiesAsync(targetUserId, page, pageSize);
             return Ok(result);
         }
 
