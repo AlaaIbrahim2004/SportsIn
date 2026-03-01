@@ -1,5 +1,6 @@
 ﻿using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.Chat_DTOs;
+using SportsInBLL.DTOs.Shared;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -13,13 +14,13 @@ namespace SportsInBLL.Interfaces
     public interface IChatService
     {
         // --- Screen 1: Overview & Search ---
-        Task<IEnumerable<ChatListItemDto>> GetChatListAsync(string userId, int pageNumber = 1, int pageSize = 10);
+        Task<PagedResultDto<ChatListItemDto>> GetChatListAsync(string userId, int pageNumber = 1, int pageSize = 10);
         Task<IEnumerable<ChatSearchDto>> GetContactsAsync(string userId);
-        Task<IEnumerable<ChatSearchDto>> SearchConversationsAsync(string userId, string query, int pageNumber = 1, int pageSize = 10);
+        Task<PagedResultDto<ChatSearchDto>> SearchConversationsAsync(string userId, string query, int pageNumber = 1, int pageSize = 10);
 
         // --- Screen 2: Messaging Logic ---
         Task<MessageReadDto> SendMessageAsync(MessageCreateDto dto, string senderId);
-        Task<IEnumerable<MessageReadDto>> GetChatHistoryAsync(string currentUserId, string? targetUserId, Guid? groupId, int page = 1);
+        Task<PagedResultDto<MessageReadDto>> GetChatHistoryAsync(string currentUserId, string? targetUserId, Guid? groupId, int page = 1);
         Task<bool> EditMessageAsync(Guid messageId, string newContent, string senderId);
         Task<bool> DeleteMessageAsync(Guid messageId, string userId);
 

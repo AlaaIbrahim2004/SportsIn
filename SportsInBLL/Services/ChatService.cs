@@ -2,6 +2,8 @@
 using Microsoft.Extensions.Logging;
 using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.Chat_DTOs;
+using SportsInBLL.DTOs.OpportunityDtos;
+using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Chat;
@@ -13,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace SportsInBLL.Services
 {
@@ -20,7 +23,7 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICloudinaryService _cloudinaryService;
-        private readonly ILogger<ChatService> _logger; 
+        private readonly ILogger<ChatService> _logger;
 
         public ChatService(IUnitOfWork unitOfWork, ICloudinaryService cloudinaryService, ILogger<ChatService> logger)
         {
@@ -31,7 +34,7 @@ namespace SportsInBLL.Services
 
         #region 1. Message List & Search
 
-        public async Task<IEnumerable<ChatListItemDto>> GetChatListAsync(string userId, int pageNumber = 1, int pageSize = 10)
+        public async Task<PagedResultDto<ChatListItemDto>> GetChatListAsync(string userId, int pageNumber = 1, int pageSize = 10)
         {
             try
             {
@@ -56,6 +59,7 @@ namespace SportsInBLL.Services
                         .FirstOrDefault())
                     .Where(m => m != null)
                     .ToListAsync();
+                var totalCount = privateLastMessages.Count + groupLastMessages.Count;
 
                 var combined = privateLastMessages.Concat(groupLastMessages!)
                     .OrderByDescending(m => m!.SentAt)
@@ -111,7 +115,13 @@ namespace SportsInBLL.Services
                         )
                     });
                 }
-                return result;
+                return new PagedResultDto<ChatListItemDto>
+                {
+                    Items = result,
+                    TotalCount = totalCount,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize
+                };
             }
             catch (Exception ex)
             {
@@ -154,7 +164,7 @@ namespace SportsInBLL.Services
             }
         }
 
-        public async Task<IEnumerable<ChatSearchDto>> SearchConversationsAsync(string userId, string query, int pageNumber = 1, int pageSize = 10)
+        public async Task<PagedResultDto<ChatSearchDto>> SearchConversationsAsync(string userId, string query, int pageNumber = 1, int pageSize = 10)
         {
             try
             {
@@ -166,7 +176,7 @@ namespace SportsInBLL.Services
                     .Select(gm => new ChatSearchDto { Id = gm.GroupId.ToString(), Title = gm.Group.Title, ImageUrl = gm.Group.GroupPhotoUrl, Type = "Group" })
                     .ToListAsync();
 
-              
+
                 var chattedUserIds = await _unitOfWork.GetRepository<Message>().GetQueryable()
                     .AsNoTracking()
                     .Where(m => m.GroupId == null && (m.SenderId == userId || m.ReceiverId == userId))
@@ -187,7 +197,7 @@ namespace SportsInBLL.Services
 
                 var connections = await _unitOfWork.GetRepository<AppUser>().GetQueryable()
                    .AsNoTracking()
-                   .Where(u => contactIds.Contains(u.Id) &&
+                   .Where(u => allRelevantUserIds.Contains(u.Id) &&
                                u.Name != null &&
                                (u.Name.FirstName.ToLower().Contains(query) || u.Name.SecondName.ToLower().Contains(query)))
                    .Select(u => new ChatSearchDto
@@ -200,7 +210,22 @@ namespace SportsInBLL.Services
                    })
                    .ToListAsync();
 
-                return groups.Concat(connections).Skip((pageNumber - 1) * pageSize).Take(pageSize);
+                var combined = groups.Concat(connections).ToList();
+
+                var totalCount = combined.Count;
+
+                var items = combined
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToList();
+
+                return new PagedResultDto<ChatSearchDto>
+                {
+                    Items = items,
+                    TotalCount = totalCount,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize
+                };
             }
             catch (Exception ex)
             {
@@ -257,7 +282,7 @@ namespace SportsInBLL.Services
             }
         }
 
-        public async Task<IEnumerable<MessageReadDto>> GetChatHistoryAsync(string currentUserId, string? targetUserId, Guid? groupId, int page = 1)
+        public async Task<PagedResultDto<MessageReadDto>> GetChatHistoryAsync(string currentUserId, string? targetUserId, Guid? groupId, int page = 1)
         {
             try
             {
@@ -269,7 +294,9 @@ namespace SportsInBLL.Services
                     query = query.Where(m => (m.SenderId == currentUserId && m.ReceiverId == targetUserId) ||
                                              (m.SenderId == targetUserId && m.ReceiverId == currentUserId));
 
-                return await query.OrderByDescending(m => m.SentAt).Skip((page - 1) * 20).Take(20)
+                var totalCount = await query.CountAsync();
+
+                var result = await query.OrderByDescending(m => m.SentAt).Skip((page - 1) * 20).Take(20)
                     .Select(m => new MessageReadDto
                     {
                         Id = m.Id,
@@ -281,6 +308,13 @@ namespace SportsInBLL.Services
                         IsEdited = m.IsEdited,
                         Status = (int)m.Status
                     }).Reverse().ToListAsync();
+                return new PagedResultDto<MessageReadDto>
+                {
+                    Items = result,
+                    TotalCount = totalCount,
+                    PageNumber = page,
+                    PageSize = 20
+                };
             }
             catch (Exception ex)
             {
@@ -307,7 +341,7 @@ namespace SportsInBLL.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error editing message: {MessageId}", messageId);
-                return false; 
+                return false;
             }
         }
 
@@ -408,7 +442,7 @@ namespace SportsInBLL.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error fetching group IDs for User: {UserId}", userId);
-                return new List<Guid>(); 
+                return new List<Guid>();
             }
         }
 
