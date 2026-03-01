@@ -111,16 +111,29 @@ namespace SportsInPL.Controllers
         public async Task<IActionResult> CreateGroup([FromForm] ChatGroupCreateDto dto)
         {
             // 1. Create group in Database
-            var groupId = await _chatService.CreateGroupAsync(dto, CurrentUserId);
-
-            // 2. Notify all added members in real-time so the group appears in their Screen 1 list
-            if (dto.MemberIds != null && dto.MemberIds.Any())
+            try
             {
-                var groupNotification = new { GroupId = groupId, Title = dto.Title, CreatedBy = CurrentUserId };
-                await _hubContext.Clients.Users(dto.MemberIds).SendAsync("AddedToGroup", groupNotification);
+                var groupId = await _chatService.CreateGroupAsync(dto, CurrentUserId);
+                // 2. Notify all added members in real-time so the group appears in their Screen 1 list
+                if (dto.MemberIds != null && dto.MemberIds.Any())
+                {
+                    var groupNotification = new { GroupId = groupId, Title = dto.Title, CreatedBy = CurrentUserId };
+                    await _hubContext.Clients.Users(dto.MemberIds).SendAsync("AddedToGroup", groupNotification);
+                }
+                return Ok(new { GroupId = groupId, Message = "Group created successfully." });
+            }
+            catch (ArgumentException ex)
+            {
+               
+                return BadRequest(new { Message = ex.Message });
+            }
+            catch (Exception)
+            {
+                
+                return StatusCode(500, new { Message = "An unexpected error occurred while creating the group." });
             }
 
-            return Ok(new { GroupId = groupId });
+         
         }
 
         #endregion
