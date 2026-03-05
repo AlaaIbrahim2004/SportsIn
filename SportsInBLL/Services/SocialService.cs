@@ -1,4 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SportsInBLL.DTOs.Profile_DTOs;
+using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities.Profile;
 using SportsInDAL.Repositories;
@@ -21,6 +23,25 @@ namespace SportsInBLL.Services
             _unitOfWork = unitOfWork;
         }
 
+        public async Task<PagedResultDto<UserConnectionDto>> GetAllConnectionsRequestsAsync(string userId,int pageNumber,int pageSize)
+        {
+           var pendingRequests = await _unitOfWork.GetRepository<UserConnection>().GetQueryable()
+                .Where(c => c.ReceiverId == userId && c.Status == "Pending")
+                .Select(c => new UserConnectionDto
+                {
+                    Id = c.SenderId,
+                    FullName = c.Sender.Name.FirstName + " " + c.Sender.Name.SecondName,
+                    ProfilePictureUrl = c.Sender.ProfilePicture
+                })
+                .ToListAsync();
+            return new PagedResultDto<UserConnectionDto>
+            {
+                Items = pendingRequests,
+                TotalCount = pendingRequests.Count,
+                PageNumber = pageNumber,
+                PageSize = pageSize
+            };
+        }
         #region Follow Logic
 
         /// <summary>
@@ -115,6 +136,7 @@ namespace SportsInBLL.Services
                 {
                     request.Status = "Accepted";
                     request.ActionDate = DateTime.UtcNow;
+                    _unitOfWork.GetRepository<UserConnection>().Update(request);
                 }
                 else if (status == "Rejected")
                 {

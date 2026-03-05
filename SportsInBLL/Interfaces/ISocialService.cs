@@ -1,4 +1,6 @@
-﻿using System.Threading.Tasks;
+﻿using SportsInBLL.DTOs.Profile_DTOs;
+using SportsInBLL.DTOs.Shared;
+using System.Threading.Tasks;
 
 namespace SportsInBLL.Interfaces
 {
@@ -15,5 +17,7 @@ namespace SportsInBLL.Interfaces
         Task<bool> SendConnectionRequestAsync(string senderId, string receiverId);
         Task<bool> RespondToConnectionRequestAsync(string userId, string senderId, string status);
         Task<bool> RemoveConnectionAsync(string userId, string targetId);
+
+        Task<PagedResultDto<UserConnectionDto>> GetAllConnectionsRequestsAsync(string userId, int pageNumber, int pageSize);
     }
 }
