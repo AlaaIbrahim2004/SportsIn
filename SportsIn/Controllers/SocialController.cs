@@ -88,5 +88,18 @@ namespace SportsInPL.Controllers
                 ? Ok(new { message = "Connection removed successfully." })
                 : BadRequest(new { message = "Failed to remove connection." });
         }
+
+        [HttpGet("connection-requests")]
+        public async Task<IActionResult> GetConnectionRequests(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10
+            )
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var requests = await _socialService.GetAllConnectionsRequestsAsync(currentUserId!, pageNumber, pageSize);
+
+            return Ok(requests);
+        }
     }
 }

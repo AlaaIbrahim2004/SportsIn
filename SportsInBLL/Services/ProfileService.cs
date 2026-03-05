@@ -19,11 +19,13 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly UserManager<AppUser> _userManager;
+        private readonly ICloudinaryService _cloudinaryService;
 
-        public ProfileService(IUnitOfWork unitOfWork, UserManager<AppUser> userManager)
+        public ProfileService(IUnitOfWork unitOfWork, UserManager<AppUser> userManager,ICloudinaryService cloudinaryService)
         {
             _unitOfWork = unitOfWork;
             _userManager = userManager;
+            _cloudinaryService = cloudinaryService;
         }
 
         /// <summary>
@@ -99,7 +101,7 @@ namespace SportsInBLL.Services
                         dto.Position = player.Position;
                         dto.Age = player.Age;
                         dto.Gender = user.Gender;
-                        dto.Sports = new List<string> { player.SportType.ToString() };
+                        dto.Sports = new List<int> { (int)player.SportType };
                     }
                     break;
 
@@ -110,7 +112,7 @@ namespace SportsInBLL.Services
                     {
                         dto.YearsOfExperience = coach.Experience_Years;
                         dto.Specialization = coach.Specialist;
-                        dto.Sports = new List<string> { coach.SportType.ToString() };
+                        dto.Sports = new List<int> { (int)coach.SportType };
                     }
                     break;
 
@@ -122,7 +124,7 @@ namespace SportsInBLL.Services
                         dto.FoundationDate = club.Foundation_Date;
                         var clubSports = await _unitOfWork.GetRepository<ClubSportType>().GetQueryable()
                             .Where(cst => cst.ClubId == club.ClubId)
-                            .Select(cst => cst.SportType.ToString())
+                            .Select(cst => (cst.SportTypeId))
                             .ToListAsync();
                         dto.Sports = clubSports!;
                         // For clubs, we might fetch their sports from a junction table if needed
@@ -134,7 +136,7 @@ namespace SportsInBLL.Services
                     if (scout != null)
                     {
                         dto.YearsOfExperience = scout.Experience_Years;
-                        dto.Sports = new List<string> { scout.SportType.ToString() };
+                        dto.Sports = new List<int> { (int)scout.SportType };
                     }
                     break;
                 case "Institute":
@@ -143,7 +145,7 @@ namespace SportsInBLL.Services
                     if (institute != null)
                     {
                         dto.Industry = institute.Industry;
-                        dto.Sports = new List<string> { institute.SportType.ToString() };
+                        dto.Sports = new List<int> { (int)institute.SportType };
                     }
                     break;
             }
@@ -161,7 +163,8 @@ namespace SportsInBLL.Services
             try
             {
                 // 1. Update Common ApplicationUser Data
-                var user = await _userManager.FindByIdAsync(userId);
+                var user = await _unitOfWork.GetRepository<AppUser>().GetQueryable()
+                    .FirstOrDefaultAsync(u => u.Id == userId);
                 if (user == null) return false;
 
                 // Handle Name Splitting: Split by first space
@@ -175,11 +178,22 @@ namespace SportsInBLL.Services
                 user.Bio = model.Bio ?? user.Bio;
                 user.Gender=model.Gender;
 
-                if (!string.IsNullOrEmpty(model.ProfilePictureUrl))
+                // 3. Handle Profile Picture Upload via Cloudinary
+                if (model.ProfileImage != null)
+                {
+                    // Upload the new image to Cloudinary and get the secure URL
+                    var uploadedUrl = await _cloudinaryService.UploadImageAsync(model.ProfileImage);
+                    if (!string.IsNullOrEmpty(uploadedUrl))
+                    {
+                        user.ProfilePicture = uploadedUrl;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(model.ProfilePictureUrl))
+                {
+                    // Fallback if the frontend sends a string URL
                     user.ProfilePicture = model.ProfilePictureUrl;
-
-                var identityResult = await _userManager.UpdateAsync(user);
-                if (!identityResult.Succeeded) return false;
+                }
+                _unitOfWork.GetRepository<AppUser>().Update(user);
 
                 // 2. Update Role-Specific Sub-table
                 var roles = await _userManager.GetRolesAsync(user);
@@ -188,7 +202,7 @@ namespace SportsInBLL.Services
                 await UpdateSpecificProfileTableAsync(userId, model, userType);
 
                 // Save changes to sub-tables (PlayerProfile, CoachProfile, etc.)
-                return await _unitOfWork.CompleteAsync() > 0 || identityResult.Succeeded;
+                return await _unitOfWork.CompleteAsync() > 0 ;
             }
             catch (Exception) { return false; }
         }
@@ -206,6 +220,9 @@ namespace SportsInBLL.Services
                         player.Weight = model.Weight ?? player.Weight;
                         player.Position = model.Position ?? player.Position;
                         player.Age = model.Age ?? player.Age;
+                        if (model.Sports != null && model.Sports.Any())
+                            player.SportType = (SportType)model.Sports.First();
+                        _unitOfWork.GetRepository<Player>().Update(player);
                     }
                     break;
 
@@ -216,36 +233,42 @@ namespace SportsInBLL.Services
                     {
                         coach.Experience_Years = model.YearsOfExperience ?? coach.Experience_Years;
                         coach.Specialist = model.Specialization ?? coach.Specialist;
+                        if (model.Sports != null && model.Sports.Any())
+                            coach.SportType = (SportType)model.Sports.First();
+                        _unitOfWork.GetRepository<Coach>().Update(coach);
                     }
                     break;
 
                   case "Club":
                     var club = await _unitOfWork.GetRepository<Club>().GetQueryable()
-                        .FirstOrDefaultAsync(c => c.ApplicationUser.Name.FirstName == model.FullName); // Example logic
+                        .FirstOrDefaultAsync(c => c.AppUserId == userId);
                     if (club != null)
                     {
                         club.Foundation_Date = model.FoundationDate ?? club.Foundation_Date;
 
-                        // Handle Club Sports Update (Adding/Syncing sports)
-                        //if (model.Sports != null && model.Sports.Any())
-                        //{
-                        //    // 1. Remove old sports
-                        //    var existingSports = await _unitOfWork.GetRepository<ClubSportType>().GetQueryable()
-                        //        .Where(cs => cs.ClubId == club.ClubId)
-                        //        .ToListAsync();
+                        _unitOfWork.GetRepository<Club>().Update(club);
 
-                        //    foreach (var oldSport in existingSports)
-                        //        _unitOfWork.GetRepository<ClubSportType>().Delete(oldSport);
+                       // Handle Club Sports Update(Adding/ Syncing sports)
+                        if (model.Sports != null && model.Sports.Any())
+                        {
+                            // 1. Remove old sports
+                            var existingSports = await _unitOfWork.GetRepository<ClubSportType>().GetQueryable()
+                                .Where(cs => cs.ClubId == club.ClubId)
+                                .ToListAsync();
 
-                        //    // 2. Add new ones
-                        //    foreach (var sportId in model.Sports)
-                        //    {
-                        //        await _unitOfWork.GetRepository<ClubSportType>().AddAsync(new ClubSportType
-                        //        {
-                        //            ClubId = club.ClubId,
-                        //            SportTypeId = model.Sport                                });
-                        //    }
-                        //}
+                            foreach (var oldSport in existingSports)
+                                _unitOfWork.GetRepository<ClubSportType>().Delete(oldSport);
+
+                            // 2. Add new ones
+                            foreach (var sportId in model.Sports)
+                            {
+                                await _unitOfWork.GetRepository<ClubSportType>().AddAsync(new ClubSportType
+                                {
+                                    ClubId = club.ClubId,
+                                    SportTypeId = sportId
+                                });
+                            }
+                        }
                     }
                     break;
 
@@ -255,7 +278,10 @@ namespace SportsInBLL.Services
                     if (scout != null)
                     {
                         scout.Experience_Years = model.YearsOfExperience ?? scout.Experience_Years;
-                        // Add other scout specific fields if they exist in UserProfileDto
+                        if (model.Sports != null && model.Sports.Any())
+                            scout.SportType = (SportType)model.Sports.First();
+
+                        _unitOfWork.GetRepository<Scout>().Update(scout);
                     }
                     break;
 
@@ -265,6 +291,10 @@ namespace SportsInBLL.Services
                     if (institute != null)
                     {
                         institute.Industry = model.Industry ?? institute.Industry;
+                        if (model.Sports != null && model.Sports.Any())
+                            institute.SportType = (SportType)model.Sports.First();
+
+                        _unitOfWork.GetRepository<Institute>().Update(institute);
                     }
                     break;
 
