@@ -20,6 +20,7 @@ namespace SportsInBLL.Interfaces
         Task<bool> UpdateOpportunityAsync(Guid id, OpportunityDetailsFormDto model, string currentUserId);
         Task<bool> CreateOpportunityAsync(OpportunityDetailsFormDto model, string currentUserId);
         Task<bool> DeleteOpportunityAsync(Guid opportunityId, string currentUserId);
+        Task<PagedResultDto<OpportunityReadDto>> GetTargetOpportunitiesAsync(string targetId, int pageNumber, int pageSize);
         Task<PagedResultDto<OpportunityReadDto>> GetPublisherActiveOpportunitiesAsync(string userId, int pageNumber, int pageSize);
         Task<PagedResultDto<OpportunityReadDto>> GetPublisherInactiveOpportunitiesAsync(string userId, int pageNumber, int pageSize);
     }
