@@ -1248,6 +1248,55 @@ namespace SportsInDAL.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.chatbot.ChatMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SessionId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("ChatMessages");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.chatbot.ChatSession", b =>
+                {
+                    b.Property<string>("SessionId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ChatSessions");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -1702,9 +1751,33 @@ namespace SportsInDAL.Migrations
                     b.Navigation("ApplicationUser");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.chatbot.ChatMessage", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.chatbot.ChatSession", "ChatSession")
+                        .WithMany("Messages")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ChatSession");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.chatbot.ChatSession", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "User")
+                        .WithMany("AiChatSessions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.AppUser", b =>
                 {
                     b.Navigation("Achievements");
+
+                    b.Navigation("AiChatSessions");
 
                     b.Navigation("ClubProfile");
 
@@ -1771,6 +1844,11 @@ namespace SportsInDAL.Migrations
             modelBuilder.Entity("SportsInDAL.Data.Entities.SportTypeEntity", b =>
                 {
                     b.Navigation("ClubSportTypes");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.chatbot.ChatSession", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

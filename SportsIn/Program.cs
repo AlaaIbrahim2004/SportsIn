@@ -14,7 +14,6 @@ using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
 using System.Text;
-
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -166,6 +165,10 @@ builder.Services.AddScoped<IAchievementService, AchievementService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IChatService, ChatService>();
 
+#region Chatbot
+
+builder.Services.AddHttpClient<IChatbotService, ChatbotService>();
+#endregion
 builder.Services.AddSignalR();
 
 
