@@ -941,6 +941,201 @@ namespace SportsInDAL.Migrations
                     b.ToTable("OpportunityApplications", (string)null);
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Payments.SubscriptionPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HasDetailedReports")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MonthlyAdLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MonthlyVideoAnalysisLimit")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SubscriptionPlans", t =>
+                        {
+                            t.HasCheckConstraint("CK_SubscriptionPlan_Price_NonNegative", "[Price] >= 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a1b2c3d4-e5f6-4789-a1b2-c3d4e5f67890"),
+                            DurationDays = 30,
+                            HasDetailedReports = false,
+                            MonthlyAdLimit = 0,
+                            MonthlyVideoAnalysisLimit = 3,
+                            Name = "Free",
+                            Price = 0m
+                        },
+                        new
+                        {
+                            Id = new Guid("b2c3d4e5-f6a7-4890-b2c3-d4e5f6a78901"),
+                            DurationDays = 30,
+                            HasDetailedReports = true,
+                            MonthlyAdLimit = 2,
+                            MonthlyVideoAnalysisLimit = 6,
+                            Name = "Premium",
+                            Price = 200m
+                        },
+                        new
+                        {
+                            Id = new Guid("c3d4e5f6-a7b8-4901-c3d4-e5f6a7b89012"),
+                            DurationDays = 30,
+                            HasDetailedReports = true,
+                            MonthlyAdLimit = 6,
+                            MonthlyVideoAnalysisLimit = -1,
+                            Name = "Gold",
+                            Price = 500m
+                        });
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Payments.Transaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("AppUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GatewayReferenceCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("GatewayTransactionId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("PaymentMethod")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TargetId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("TargetType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppUserId");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_Transaction_Date_Sort");
+
+                    b.HasIndex("GatewayTransactionId")
+                        .HasDatabaseName("IX_Transaction_GatewayId");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_Transaction_Status");
+
+                    b.HasIndex("TargetType", "TargetId")
+                        .HasDatabaseName("IX_Transaction_Target_Lookup");
+
+                    b.ToTable("Transactions", t =>
+                        {
+                            t.HasCheckConstraint("CK_Transaction_Amount_Positive", "[Amount] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Payments.UserSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AppUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("SubscriptionPlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppUserId")
+                        .HasDatabaseName("IX_UserSubscription_User");
+
+                    b.HasIndex("EndDate")
+                        .HasDatabaseName("IX_Subscription_Expiry_Check");
+
+                    b.HasIndex("SubscriptionPlanId");
+
+                    b.HasIndex("AppUserId", "IsActive")
+                        .HasDatabaseName("IX_User_ActiveSub_Lookup");
+
+                    b.ToTable("UserSubscriptions", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserSubscription_Dates", "[EndDate] > [StartDate]");
+                        });
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Player", b =>
                 {
                     b.Property<int>("PlayerId")
@@ -1583,6 +1778,36 @@ namespace SportsInDAL.Migrations
                     b.Navigation("Applicant");
 
                     b.Navigation("Opportunity");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Payments.Transaction", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "AppUser")
+                        .WithMany()
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("AppUser");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Payments.UserSubscription", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "AppUser")
+                        .WithMany()
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SportsInDAL.Data.Entities.Payments.SubscriptionPlan", "SubscriptionPlan")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AppUser");
+
+                    b.Navigation("SubscriptionPlan");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Player", b =>
