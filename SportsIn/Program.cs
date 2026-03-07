@@ -14,6 +14,7 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -174,6 +175,10 @@ builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 
+#region Chatbot
+
+builder.Services.AddHttpClient<IChatbotService, ChatbotService>();
+#endregion
 builder.Services.AddSignalR();
 
 

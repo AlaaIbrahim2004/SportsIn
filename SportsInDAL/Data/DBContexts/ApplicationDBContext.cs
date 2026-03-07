@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Chat;
+using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Payments;
 using SportsInDAL.Data.Entities.Profile;
@@ -67,6 +68,10 @@ namespace SportsInDAL.Data.DBContexts
             builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
         }
 
+        #region Chatbot
+        public DbSet<ChatSession> ChatSessions { get; set; }
+        public DbSet<ChatMessage> ChatMessages { get; set; }
+        #endregion
         /*
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
