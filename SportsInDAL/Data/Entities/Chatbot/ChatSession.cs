@@ -7,6 +7,7 @@ namespace SportsInDAL.Data.Entities.chatbot
     {
         [Key]
         public string SessionId { get; set; }
+        public string? SessionName { get; set; }
 
         // --- ربط اليوزر بالمحادثة ---
         [Required]
