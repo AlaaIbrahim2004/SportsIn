@@ -173,6 +173,7 @@ builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IAchievementService, AchievementService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 
 #region Chatbot
