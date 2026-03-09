@@ -39,7 +39,7 @@ namespace SportsInPL.Controllers
         }
 
         [HttpPut("Update")]
-        public async Task<IActionResult> UpdateProfile([FromBody] UserProfileDto model)
+        public async Task<IActionResult> UpdateProfile([FromForm] UserProfileDto model)
         {
            
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

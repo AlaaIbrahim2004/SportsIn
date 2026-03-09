@@ -1,4 +1,5 @@
-﻿using SportsInDAL.Data.Entities.Enums;
+﻿using Microsoft.AspNetCore.Http;
+using SportsInDAL.Data.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -19,11 +20,14 @@ namespace SportsInBLL.DTOs.Profile_DTOs
         public string UserType { get; set; } = null!; // "Player", "Coach", "Club", "Scout", "Institute"
        // public string Location { get; set; } = null!;
         public string? ProfilePictureUrl { get; set; }
+
+        // Added to receive the actual image file from the mobile app
+        public IFormFile? ProfileImage { get; set; }
         public string? Bio { get; set; }
 
         // --- 2. Sports Handling (Multiple for Clubs/Institutes, Single for Players/Coaches) ---
         // We use a List because a Club can have "Football, Basketball, etc."
-        public List<string> Sports { get; set; } = new List<string>();
+        public List<int> Sports { get; set; } = new List<int>();
 
         // --- 3. Social Stats (Counters from Figma) ---
         public string FollowersCount { get; set; } = "0";
