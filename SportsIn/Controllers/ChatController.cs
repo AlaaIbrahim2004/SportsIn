@@ -147,7 +147,7 @@ namespace SportsInPL.Controllers
             if (!success) return BadRequest("Could not edit message (Time limit exceeded or unauthorized).");
 
             // Note: Hub notification for Edit/Delete should be handled similarly to SendMessage
-            return Ok();
+            return Ok(new { message = "Message edited successfully." });
         }
 
         [HttpDelete("message/delete/{id}")]
@@ -156,7 +156,7 @@ namespace SportsInPL.Controllers
             var success = await _chatService.DeleteMessageAsync(id, CurrentUserId);
             if (!success) return NotFound();
 
-            return NoContent();
+            return Ok(new { message = "Message deleted successfully." });
         }
 
         #endregion
