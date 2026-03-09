@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using SportsInDAL.Data.Entities.Chat;
+using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
 
@@ -42,6 +43,9 @@ namespace SportsInDAL.Data.Entities
         // Navigation for messages to handle counts and history
         public virtual ICollection<Message> SentMessages { get; set; } = new List<Message>();
         public virtual ICollection<Message> ReceivedMessages { get; set; } = new List<Message>();
+        #region Chatbot Relation
+        public virtual ICollection<ChatSession> AiChatSessions { get; set; } = new HashSet<ChatSession>();
 
+        #endregion
     }
 }

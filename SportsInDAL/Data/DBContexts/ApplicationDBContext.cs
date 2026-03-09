@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using System.Reflection;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Chat;
+using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
+using SportsInDAL.Data.Entities.Payments;
 using SportsInDAL.Data.Entities.Profile;
-using System.Reflection;
 
 namespace SportsInDAL.Data.DBContexts
 {
@@ -53,6 +55,12 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<ChatGroupMember> ChatGroupMembers { get; set; }
 
 
+        //Payments
+        public DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
+        public DbSet<UserSubscription> UserSubscriptions { get; set; }
+        public DbSet<Transaction> Transactions { get; set; }
+
+
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -60,6 +68,10 @@ namespace SportsInDAL.Data.DBContexts
             builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
         }
 
+        #region Chatbot
+        public DbSet<ChatSession> ChatSessions { get; set; }
+        public DbSet<ChatMessage> ChatMessages { get; set; }
+        #endregion
         /*
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
