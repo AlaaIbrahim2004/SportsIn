@@ -336,6 +336,8 @@ namespace SportsInBLL.Services
                 message.IsEdited = true;
                 message.UpdatedAt = DateTime.UtcNow;
 
+                _unitOfWork.GetRepository<Message>().Update(message);
+
                 return await _unitOfWork.CompleteAsync() > 0;
             }
             catch (Exception ex)
@@ -356,6 +358,7 @@ namespace SportsInBLL.Services
 
                 message.IsDeleted = true;
                 message.DeletedAt = DateTime.UtcNow;
+                _unitOfWork.GetRepository<Message>().Update(message);
 
                 return await _unitOfWork.CompleteAsync() > 0;
             }
