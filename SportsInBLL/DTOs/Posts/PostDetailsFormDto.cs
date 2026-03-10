@@ -14,6 +14,7 @@ namespace SportsInBLL.DTOs.Posts
         public string Description { get; set; } = null!;
 
         public IFormFile? MediaFile { get; set; }
+        public double VideoDuration { get; set; }
 
         [Required(ErrorMessage = "Sport Type is required.")]
         [Range(1, int.MaxValue, ErrorMessage = "Please select a valid Sport Type.")]

@@ -1,8 +1,11 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using SportsInDAL.Data.Entities.Achievements;
+using SportsInDAL.Data.Entities.Advertisements;
 using SportsInDAL.Data.Entities.Chat;
 using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Posts;
 
 namespace SportsInDAL.Data.Entities
 {
@@ -26,6 +29,7 @@ namespace SportsInDAL.Data.Entities
 
         // Posts
         public virtual ICollection<Post> Posts { get; set; } = new HashSet<Post>();
+        public virtual ICollection<UserPostProgress> PostProgresses { get; set; } = new HashSet<UserPostProgress>();
 
         // Achievements
         public virtual ICollection<Achievement> Achievements { get; set; } = new HashSet<Achievement>();
@@ -47,5 +51,10 @@ namespace SportsInDAL.Data.Entities
         public virtual ICollection<ChatSession> AiChatSessions { get; set; } = new HashSet<ChatSession>();
 
         #endregion
+
+
+        // Advertisements
+        public virtual ICollection<Advertisement> Advertisements { get; set; } = new HashSet<Advertisement>();
+        public virtual ICollection<UserAdProgress> AdProgresses { get; set; } = new HashSet<UserAdProgress>();
     }
 }

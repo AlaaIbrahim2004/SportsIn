@@ -1,8 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Achievements;
 
-namespace SportsInDAL.Data.Configurations
+namespace SportsInDAL.Data.Configurations.Achievements
 {
     public class AchievementConfiguration : IEntityTypeConfiguration<Achievement>
     {

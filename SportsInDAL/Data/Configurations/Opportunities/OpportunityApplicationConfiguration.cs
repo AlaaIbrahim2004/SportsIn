@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using SportsInDAL.Data.Entities;
-namespace SportsInDAL.Data.Configurations
+using SportsInDAL.Data.Entities.Opportunities;
+namespace SportsInDAL.Data.Configurations.Opportunities
 {
     /// <summary>
     /// Configuration for OpportunityApplication.

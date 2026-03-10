@@ -13,11 +13,18 @@ namespace SportsInBLL.DTOs.Posts
         public int SportTypeId { get; set; }
 
 
-        public UserSummaryDto Author { get; set; } = null!;
+        public double VideoDuration { get; set; }
+        public double WatchedTime { get; set; }
+        public bool IsWatched { get; set; }
+        public DateTime? LastWatchedAt { get; set; }
+        public double VideoZoomScale { get; set; }
 
+
+        public UserSummaryDto Author { get; set; } = null!;
         public int LikesCount { get; set; }
         public int CommentsCount { get; set; }
         public bool IsLikedByCurrentUser { get; set; }
+
 
         public List<LikerResponseDto> TopLikers { get; set; } = new();
         public List<CommentResponseDto> TopComments { get; set; } = new();
