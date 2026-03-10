@@ -73,9 +73,9 @@ namespace SportsInPL.Controllers
 
 
         [HttpGet("dashboard")]
-        public async Task<IActionResult> GetDashboard()
+        public async Task<IActionResult> GetDashboard([FromQuery] Guid? adId)
         {
-            var result = await _adService.GetAdvertiserDashboardAsync(GetCurrentUserId());
+            var result = await _adService.GetAdvertiserDashboardAsync(GetCurrentUserId(), adId);
             return Ok(result);
         }
 

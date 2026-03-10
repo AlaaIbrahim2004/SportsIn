@@ -260,14 +260,10 @@ namespace SportsInBLL.Services
                 return AuthResponseDto.Failure("Subscription Plan does not exist.");
             }
 
-            var oldActiveSubscriptions = await _unitOfWork.GetRepository<UserSubscription>().GetQueryable()
+            //oldActiveSubscriptions
+            await _unitOfWork.GetRepository<UserSubscription>().GetQueryable()
                 .Where(s => s.AppUserId == userId && s.IsActive)
-                .ToListAsync();
-
-            foreach (var sub in oldActiveSubscriptions)
-            {
-                sub.IsActive = false;
-            }
+                .ExecuteUpdateAsync(s => s.SetProperty(sub => sub.IsActive, false));
 
             var userSub = new UserSubscription
             {
@@ -275,7 +271,8 @@ namespace SportsInBLL.Services
                 SubscriptionPlanId = planId,
                 StartDate = DateTime.UtcNow,
                 EndDate = DateTime.UtcNow.AddDays(planData.DurationDays),
-                IsActive = true
+                IsActive = true,
+                AdsUsedThisMonth = 0
             };
             await _unitOfWork.GetRepository<UserSubscription>().AddAsync(userSub);
 

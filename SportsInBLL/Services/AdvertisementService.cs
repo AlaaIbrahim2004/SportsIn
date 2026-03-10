@@ -29,6 +29,7 @@ namespace SportsInBLL.Services
         {
             var activeSub = await _unitOfWork.GetRepository<UserSubscription>().GetQueryable()
                 .Where(s => s.AppUserId == userId && s.IsActive && s.EndDate > DateTime.UtcNow)
+                .OrderByDescending(s => s.StartDate)
                 .Select(s => new { s.AdsUsedThisMonth, s.SubscriptionPlan.MonthlyAdLimit, s.Id })
                 .FirstOrDefaultAsync();
 
@@ -63,7 +64,11 @@ namespace SportsInBLL.Services
 
             foreach (var audience in dto.TargetAudiences)
             {
-                ad.TargetAudiences.Add(new AdTargetAudience { Audience = audience });
+                ad.TargetAudiences.Add(new AdTargetAudience
+                {
+                    Audience = audience,
+                    AppUserId = userId
+                });
             }
 
             if (isFreeFromPackage)
@@ -92,7 +97,9 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> UpdateAdAsync(Guid adId, AdFormDto dto, string userId)
         {
-            var ad = await _unitOfWork.GetRepository<Advertisement>().GetQueryable()
+            var adRepo = _unitOfWork.GetRepository<Advertisement>();
+
+            var ad = await adRepo.GetQueryable()
                 .FirstOrDefaultAsync(a => a.Id == adId && a.AppUserId == userId);
 
             if (ad == null || ad.IsDeleted)
@@ -116,15 +123,23 @@ namespace SportsInBLL.Services
                     ad.MediaUrl = await _cloudinary.UploadVideoAsync(dto.MediaFile);
             }
 
-            var existingAudiences = await _unitOfWork.GetRepository<AdTargetAudience>().GetQueryable()
+            adRepo.Update(ad);
+
+
+            var targetRepo = _unitOfWork.GetRepository<AdTargetAudience>();
+            var existingAudiences = await targetRepo.GetQueryable()
                 .Where(ta => ta.AdvertisementId == adId).ToListAsync();
 
             foreach (var target in existingAudiences)
-                _unitOfWork.GetRepository<AdTargetAudience>().Delete(target);
+                targetRepo.Delete(target);
 
             foreach (var audience in dto.TargetAudiences)
             {
-                ad.TargetAudiences.Add(new AdTargetAudience { Audience = audience });
+                ad.TargetAudiences.Add(new AdTargetAudience
+                {
+                    Audience = audience,
+                    AppUserId = userId
+                });
             }
 
             await _unitOfWork.GetRepository<ActivityLog>().AddAsync(new ActivityLog
@@ -222,7 +237,7 @@ namespace SportsInBLL.Services
                 }).FirstOrDefaultAsync();
 
             if (adDto != null)
-                await IncrementAdViewCountAsync(adId, userId);
+                await IncrementAdClickCountAsync(adId, userId);
 
             return adDto;
         }
@@ -344,10 +359,17 @@ namespace SportsInBLL.Services
         }
 
 
-        public async Task<AdDashboardDto> GetAdvertiserDashboardAsync(string userId)
+        public async Task<AdDashboardDto> GetAdvertiserDashboardAsync(string userId, Guid? adId = null)
         {
-            var adsStats = await _unitOfWork.GetRepository<Advertisement>().GetQueryable()
-                .Where(a => a.AppUserId == userId)
+            var query = _unitOfWork.GetRepository<Advertisement>().GetQueryable()
+                .Where(a => a.AppUserId == userId);
+
+            if (adId.HasValue)
+            {
+                query = query.Where(a => a.Id == adId.Value);
+            }
+
+            var adsStats = await query
                 .Select(a => new
                 {
                     a.ViewCount,
@@ -357,12 +379,14 @@ namespace SportsInBLL.Services
                                      (double)a.UserProgress.Count(p => p.IsWatched) / a.UserProgress.Count() * 100
                 }).ToListAsync();
 
+            if (!adsStats.Any()) return new AdDashboardDto();
+
             return new AdDashboardDto
             {
                 TotalAds = adsStats.Count,
                 TotalViews = adsStats.Sum(s => s.ViewCount),
                 TotalClicks = adsStats.Sum(s => s.ClickCount),
-                AverageCompletionRate = adsStats.Any() ? adsStats.Average(s => s.CompletionRate) : 0,
+                AverageCompletionRate = adsStats.Average(s => s.CompletionRate),
                 TotalEngagementSeconds = adsStats.Sum(s => s.TotalWatchTime)
             };
         }
@@ -645,7 +669,13 @@ namespace SportsInBLL.Services
         // AdProgressAsync
         public async Task<AuthResponseDto> UpdateAdProgressAsync(Guid adId, ProgressUpdateDto dto, string userId)
         {
-            await IncrementAdClickCountAsync(adId, userId);
+            var adExists = await _unitOfWork.GetRepository<Advertisement>().GetQueryable()
+                .AnyAsync(a => a.Id == adId && !a.IsDeleted);
+
+            if (!adExists)
+                return AuthResponseDto.Failure("Advertisement not found.");
+
+            await IncrementAdViewCountAsync(adId, userId);
 
             var progressRepo = _unitOfWork.GetRepository<UserAdProgress>();
             var progress = await progressRepo.GetQueryable()

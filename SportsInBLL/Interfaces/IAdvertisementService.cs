@@ -21,7 +21,7 @@ namespace SportsInBLL.Interfaces
             int? sportTypeId = null,
             int pageNumber = 1,
             int pageSize = 10);
-        Task<AdDashboardDto> GetAdvertiserDashboardAsync(string userId);
+        Task<AdDashboardDto> GetAdvertiserDashboardAsync(string userId, Guid? adId = null);
         Task<AuthResponseDto> ToggleAdStatusAsync(Guid adId, string userId);
 
         // Likes & Comments
