@@ -328,7 +328,7 @@ namespace SportsInBLL.Services
             try
             {
                 var message = await _unitOfWork.GetRepository<Message>().GetQueryable()
-                    .FirstOrDefaultAsync(m => m.Id == messageId && m.SenderId == senderId);
+                    .FirstOrDefaultAsync(m => m.Id == messageId && m.SenderId == senderId && !m.IsDeleted);
 
                 if (message == null || (DateTime.UtcNow - message.SentAt).TotalMinutes > 15) return false;
 
@@ -352,7 +352,7 @@ namespace SportsInBLL.Services
             try
             {
                 var message = await _unitOfWork.GetRepository<Message>().GetQueryable()
-                    .FirstOrDefaultAsync(m => m.Id == messageId && m.SenderId == userId);
+                    .FirstOrDefaultAsync(m => m.Id == messageId && m.SenderId == userId && !m.IsDeleted);
 
                 if (message == null) return false;
 

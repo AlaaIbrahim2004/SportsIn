@@ -6,6 +6,7 @@ using SportsInBLL.DTOs.Chat_DTOs;
 using SportsInBLL.Hubs;
 using SportsInBLL.Interfaces;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace SportsInPL.Controllers
 {
@@ -83,7 +84,7 @@ namespace SportsInPL.Controllers
             else if (!string.IsNullOrEmpty(dto.ReceiverId))
             {
                 // Push specifically to the receiver's active connections
-                await _hubContext.Clients.User(dto.ReceiverId)
+                await _hubContext.Clients.Users(CurrentUserId,dto.ReceiverId)
                     .SendAsync("ReceiveMessage", message);
             }
 
@@ -141,20 +142,41 @@ namespace SportsInPL.Controllers
         #region 4. Edit & Delete
 
         [HttpPut("message/edit/{id}")]
-        public async Task<IActionResult> EditMessage(Guid id, [FromBody] string newContent)
+        public async Task<IActionResult> EditMessage(Guid id, [FromBody] string newContent, [FromQuery] Guid? groupId, [FromQuery] string? receiverId)
         {
             var success = await _chatService.EditMessageAsync(id, newContent, CurrentUserId);
             if (!success) return BadRequest("Could not edit message (Time limit exceeded or unauthorized).");
+
+            // Broadcast the Edit event via SignalR
+            if (groupId.HasValue)
+            {
+                await _hubContext.Clients.Group(groupId.Value.ToString()).SendAsync("MessageEdited", id, newContent);
+            }
+            else if (!string.IsNullOrEmpty(receiverId))
+            {
+                await _hubContext.Clients.Users(CurrentUserId, receiverId).SendAsync("MessageEdited", id, newContent);
+            }
 
             // Note: Hub notification for Edit/Delete should be handled similarly to SendMessage
             return Ok(new { message = "Message edited successfully." });
         }
 
         [HttpDelete("message/delete/{id}")]
-        public async Task<IActionResult> DeleteMessage(Guid id)
+        public async Task<IActionResult> DeleteMessage(Guid id, [FromQuery] Guid? groupId, [FromQuery] string? receiverId)
         {
             var success = await _chatService.DeleteMessageAsync(id, CurrentUserId);
             if (!success) return NotFound();
+
+            // Broadcast the Delete event via SignalR
+            if (groupId.HasValue)
+            {
+                await _hubContext.Clients.Group(groupId.Value.ToString()).SendAsync("MessageDeleted", id);
+            }
+            else if (!string.IsNullOrEmpty(receiverId))
+            {
+                await _hubContext.Clients.Users(CurrentUserId, receiverId).SendAsync("MessageDeleted", id);
+            }
+
 
             return Ok(new { message = "Message deleted successfully." });
         }
