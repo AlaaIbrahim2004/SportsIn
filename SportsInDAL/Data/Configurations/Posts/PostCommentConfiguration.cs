@@ -1,8 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Posts;
 
-namespace SportsInDAL.Data.Configurations
+namespace SportsInDAL.Data.Configurations.Posts
 {
     public class PostCommentConfiguration : IEntityTypeConfiguration<PostComment>
     {

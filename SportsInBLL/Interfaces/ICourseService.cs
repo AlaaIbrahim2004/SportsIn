@@ -29,7 +29,8 @@ namespace SportsInBLL.Interfaces
             int pageNumber = 1,
             int pageSize = 10);
         Task<PagedResultDto<CourseResponseDto>> GetCreatedCoursesAsync(
-            string creatorId,
+            string targetUserId,
+            string currentUserId,
             string? searchTerm = null,
             int? sportTypeId = null,
             int pageNumber = 1,

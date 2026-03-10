@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace SportsInDAL.Data.Entities
+namespace SportsInDAL.Data.Entities.Opportunities
 {
     public class OpportunityApplication
     {

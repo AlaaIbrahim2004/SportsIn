@@ -1,8 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Posts;
 
-namespace SportsInDAL.Data.Configurations
+namespace SportsInDAL.Data.Configurations.Posts
 {
     public class PostConfiguration : IEntityTypeConfiguration<Post>
     {
@@ -23,7 +23,7 @@ namespace SportsInDAL.Data.Configurations
                    .IsRequired()
                    .HasMaxLength(700);
 
-            builder.Property(o => o.CreatedAt)
+            builder.Property(p => p.CreatedAt)
                    .IsRequired()
                    .HasDefaultValueSql("GETUTCDATE()");
 

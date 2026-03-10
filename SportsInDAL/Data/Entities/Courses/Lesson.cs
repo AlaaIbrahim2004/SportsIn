@@ -4,7 +4,7 @@
     {
         public string Title { get; set; } = null!;
         public string? Description { get; set; }
-        public string VideoUrl { get; set; } = null!;
+        public string? VideoUrl { get; set; }
         public double Duration { get; set; }
         public int Order { get; set; }
 

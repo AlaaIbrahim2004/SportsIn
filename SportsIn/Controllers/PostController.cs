@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SportsInBLL.DTOs;
+using SportsInBLL.DTOs.Courses;
 using SportsInBLL.DTOs.Posts;
 using SportsInBLL.Interfaces;
 
@@ -172,6 +173,13 @@ namespace SportsInPL.Controllers
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
+
+        [HttpPost("{id}/progress")]
+        public async Task<IActionResult> UpdateProgress(Guid id, [FromBody] ProgressUpdateDto dto)
+        {
+            var result = await _postService.UpdatePostProgressAsync(id, dto, GetCurrentUserId());
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
         #endregion
 
     }

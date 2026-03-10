@@ -6,6 +6,7 @@ using SportsInBLL.DTOs.Payments;
 using SportsInBLL.Interfaces;
 using SportsInBLL.Settings;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Advertisements;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Enums.Payments;
@@ -18,7 +19,7 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICourseService _courseService;
-        private readonly PaymobIntegrationService _paymobService; // الربط الجديد
+        private readonly PaymobIntegrationService _paymobService;
         private readonly PaymobSettings _paymobSettings;
 
         public PaymentService(IUnitOfWork unitOfWork, ICourseService courseService,
@@ -52,8 +53,10 @@ namespace SportsInBLL.Services
 
             if (dto.TargetType == TransactionTarget.Ad)
             {
-
-                amount = 50;
+                amount = await _unitOfWork.GetRepository<Advertisement>().GetQueryable()
+                    .Where(p => p.Id == dto.TargetId)
+                    .Select(p => (decimal?)p.Price)
+                    .FirstOrDefaultAsync();
             }
             else if (dto.TargetType == TransactionTarget.VideoAnalysis)
             {
@@ -92,7 +95,7 @@ namespace SportsInBLL.Services
                         break;
 
                     case TransactionTarget.Ad:
-                        await ActivateAdServiceAsync(userId, dto.TargetId);
+                        result = await ActivateAdServiceAsync(userId, dto.TargetId);
                         break;
 
                     case TransactionTarget.VideoAnalysis:
@@ -222,7 +225,7 @@ namespace SportsInBLL.Services
                     break;
 
                 case TransactionTarget.Ad:
-                    await ActivateAdServiceAsync(transaction.AppUserId, Guid.Parse(transaction.TargetId));
+                    activationResult = await ActivateAdServiceAsync(transaction.AppUserId, Guid.Parse(transaction.TargetId));
                     break;
 
                 case TransactionTarget.VideoAnalysis:
@@ -320,7 +323,7 @@ namespace SportsInBLL.Services
                     break;
 
                 case TransactionTarget.Ad:
-                    await ActivateAdServiceAsync(transaction.AppUserId, Guid.Parse(transaction.TargetId));
+                    activationResult = await ActivateAdServiceAsync(transaction.AppUserId, Guid.Parse(transaction.TargetId));
                     break;
 
                 case TransactionTarget.VideoAnalysis:
@@ -340,7 +343,33 @@ namespace SportsInBLL.Services
             return AuthResponseDto.Success("The Transaction has been successfully activated manually!");
         }
 
-        private async Task ActivateAdServiceAsync(string userId, Guid targetId) { /*  */ }
+        private async Task<AuthResponseDto> ActivateAdServiceAsync(string userId, Guid adId)
+        {
+            var adRepo = _unitOfWork.GetRepository<Advertisement>();
+            var ad = await adRepo.GetByIdAsync(adId);
+
+            if (ad == null) return AuthResponseDto.Failure("Advertisement not found.");
+
+            ad.IsPaid = true;
+            ad.IsActive = true;
+            ad.UpdatedAt = DateTime.UtcNow;
+
+            await _unitOfWork.GetRepository<ActivityLog>().AddAsync(new ActivityLog
+            {
+                ActionType = ActivityAction.Activate,
+                EntityType = ActivityEntity.Advertisement,
+                EntityId = adId.ToString(),
+                AppUserId = userId,
+                AdditionalInfo = "Ad activated after successful individual payment."
+            });
+
+            var result = await _unitOfWork.CompleteAsync();
+
+            return result > 0
+                ? AuthResponseDto.Success("Ad activated successfully.")
+                : AuthResponseDto.Failure("Failed to save activation changes.");
+        }
+
         private async Task ActivateVideoAnalysisAsync(string userId, Guid targetId) { /*  */ }
 
 

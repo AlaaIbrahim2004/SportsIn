@@ -1,4 +1,4 @@
-﻿namespace SportsInDAL.Data.Entities
+﻿namespace SportsInDAL.Data.Entities.Achievements
 {
     public class Achievement : BaseEntity
     {

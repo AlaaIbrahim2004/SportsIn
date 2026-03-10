@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace SportsInDAL.Data.Entities
+namespace SportsInDAL.Data.Entities.Opportunities
 {
     /// <summary>
     /// Opportunity Entity - Optimized for high performance search.

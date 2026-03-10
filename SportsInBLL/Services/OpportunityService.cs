@@ -2,7 +2,7 @@
 using SportsInBLL.DTOs.OpportunityDtos;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
-using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Opportunities;
 using SportsInDAL.Repositories;
 
 namespace SportsInBLL.Services

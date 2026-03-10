@@ -1,8 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Opportunities;
 
-namespace SportsInDAL.Data.Configurations
+namespace SportsInDAL.Data.Configurations.Opportunities
 {
     /// <summary>
     /// Database configuration for the Opportunity entity using Fluent API.

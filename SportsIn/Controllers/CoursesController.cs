@@ -109,9 +109,15 @@ namespace SportsInPL.Controllers
         [Authorize(Roles = CreatorRoles)]
         [HttpGet("created")]
         public async Task<IActionResult> GetCreatedCourses(
-            [FromQuery] string? searchTerm, [FromQuery] int? sportTypeId, [FromQuery] int page = 1, [FromQuery] int size = 10)
+            [FromQuery] string? userId,
+            [FromQuery] string? searchTerm,
+            [FromQuery] int? sportTypeId,
+            [FromQuery] int page = 1,
+            [FromQuery] int size = 10)
         {
-            var result = await _courseService.GetCreatedCoursesAsync(GetCurrentUserId(), searchTerm, sportTypeId, page, size);
+            var targetId = userId ?? GetCurrentUserId();
+
+            var result = await _courseService.GetCreatedCoursesAsync(targetId, GetCurrentUserId(), searchTerm, sportTypeId, page, size);
             return Ok(result);
         }
 

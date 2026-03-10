@@ -1,10 +1,12 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SportsInBLL.DTOs;
+using SportsInBLL.DTOs.Courses;
 using SportsInBLL.DTOs.Posts;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Posts;
 using SportsInDAL.Repositories;
 
 
@@ -48,6 +50,7 @@ namespace SportsInBLL.Services
                 Title = model.Title,
                 Description = model.Description,
                 MediaUrl = mediaUrl,
+                VideoDuration = model.VideoDuration,
                 AppUserId = userId,
                 SportTypeId = model.SportTypeId,
                 IsActive = true
@@ -86,6 +89,16 @@ namespace SportsInBLL.Services
                     IsActive = p.IsActive,
                     CreatedAt = p.CreatedAt,
                     SportTypeId = p.SportTypeId,
+
+
+                    VideoDuration = p.VideoDuration,
+
+                    WatchedTime = p.UserProgress.Where(up => up.AppUserId == userId).Select(up => up.WatchedTime).FirstOrDefault(),
+                    IsWatched = p.UserProgress.Any(up => up.AppUserId == userId && up.IsWatched),
+                    LastWatchedAt = p.UserProgress.Where(up => up.AppUserId == userId).Select(up => (DateTime?)up.LastWatchedAt).FirstOrDefault(),
+                    VideoZoomScale = p.UserProgress.Where(up => up.AppUserId == userId).Select(up => up.VideoZoomScale).FirstOrDefault() == 0
+                     ? 1.0 : p.UserProgress.Where(up => up.AppUserId == userId).Select(up => up.VideoZoomScale).FirstOrDefault(),
+
 
                     Author = new UserSummaryDto
                     {
@@ -224,6 +237,17 @@ namespace SportsInBLL.Services
                     CreatedAt = p.CreatedAt,
                     SportTypeId = p.SportTypeId,
 
+
+                    VideoDuration = p.VideoDuration,
+
+
+                    WatchedTime = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.WatchedTime).FirstOrDefault(),
+                    IsWatched = p.UserProgress.Any(up => up.AppUserId == currentUserId && up.IsWatched),
+                    LastWatchedAt = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => (DateTime?)up.LastWatchedAt).FirstOrDefault(),
+                    VideoZoomScale = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.VideoZoomScale).FirstOrDefault() == 0
+                     ? 1.0 : p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.VideoZoomScale).FirstOrDefault(),
+
+
                     Author = new UserSummaryDto
                     {
                         UserId = p.AppUserId,
@@ -296,9 +320,13 @@ namespace SportsInBLL.Services
 
             post.Title = model.Title;
             post.Description = model.Description;
+            post.VideoDuration = model.VideoDuration;
             post.SportTypeId = model.SportTypeId;
             // Sure
             post.UpdatedAt = DateTime.UtcNow;
+
+            _unitOfWork.GetRepository<Post>().Update(post);
+
 
             if (model.MediaFile != null)
             {
@@ -615,6 +643,56 @@ namespace SportsInBLL.Services
         }
 
 
+
+
+        public async Task<AuthResponseDto> UpdatePostProgressAsync(Guid postId, ProgressUpdateDto dto, string userId)
+        {
+            var progressRepo = _unitOfWork.GetRepository<UserPostProgress>();
+            var progress = await progressRepo.GetQueryable()
+                .FirstOrDefaultAsync(p => p.PostId == postId && p.AppUserId == userId);
+
+            bool isFirstTimeCompleting = false;
+
+            if (progress == null)
+            {
+                progress = new UserPostProgress
+                {
+                    PostId = postId,
+                    AppUserId = userId,
+                    WatchedTime = dto.WatchedTime,
+                    IsWatched = dto.IsWatched,
+                    VideoZoomScale = dto.ZoomScale > 0 ? dto.ZoomScale : 1.0,
+                    LastWatchedAt = DateTime.UtcNow
+                };
+                await progressRepo.AddAsync(progress);
+                if (dto.IsWatched) isFirstTimeCompleting = true;
+            }
+            else
+            {
+                if (dto.IsWatched && !progress.IsWatched) isFirstTimeCompleting = true;
+
+                progress.WatchedTime = dto.WatchedTime;
+                progress.IsWatched = dto.IsWatched;
+                progress.VideoZoomScale = dto.ZoomScale > 0 ? dto.ZoomScale : 1.0;
+                progress.LastWatchedAt = DateTime.UtcNow;
+                progress.UpdatedAt = DateTime.UtcNow;
+            }
+
+            if (isFirstTimeCompleting)
+            {
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(new ActivityLog
+                {
+                    ActionType = ActivityAction.Complete,
+                    EntityType = ActivityEntity.Post,
+                    EntityId = postId.ToString(),
+                    AppUserId = userId,
+                    AdditionalInfo = "Post Video First-Time Completion"
+                });
+            }
+
+            var result = await _unitOfWork.CompleteAsync();
+            return result > 0 ? AuthResponseDto.Success("Progress updated.") : AuthResponseDto.Failure("Error saving progress.");
+        }
     }
 
 }

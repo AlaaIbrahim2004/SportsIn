@@ -381,17 +381,18 @@ namespace SportsInBLL.Services
 
 
         public async Task<PagedResultDto<CourseResponseDto>> GetCreatedCoursesAsync(
-    string creatorId, string? searchTerm = null,
+          string targetUserId,
+            string currentUserId, string? searchTerm = null,
             int? sportTypeId = null, int pageNumber = 1, int pageSize = 10)
         {
             var query = _unitOfWork.GetRepository<Course>().GetQueryable()
-                .Where(c => c.AppUserId == creatorId);
+                .Where(c => c.AppUserId == targetUserId);
 
             if (!string.IsNullOrWhiteSpace(searchTerm))
             {
                 query = query.Where(c => c.Title.Contains(searchTerm) || c.Description.Contains(searchTerm));
 
-                await LogSearchActivity(creatorId, searchTerm);
+                await LogSearchActivity(currentUserId, searchTerm);
             }
 
             if (sportTypeId.HasValue)
@@ -412,9 +413,13 @@ namespace SportsInBLL.Services
                     ThumbnailUrl = c.ThumbnailUrl,
                     CreatedAt = c.CreatedAt,
 
-                    IsOwner = true,
-                    IsEnrolled = false,
-                    Progress = 100, // IsOwner
+                    IsOwner = c.AppUserId == currentUserId,
+                    IsEnrolled = c.Enrollments.Any(e => e.AppUserId == currentUserId),
+
+                    Progress = c.AppUserId == currentUserId ? 100 :
+                       (c.Lessons.Count == 0 ? 0 :
+                       (double)c.Lessons.Count(l => l.UserProgresses.Any(p => p.AppUserId == currentUserId && p.IsWatched))
+                       / c.Lessons.Count * 100),
 
                     TotalDurationHours = c.Lessons.Sum(l => l.Duration) / 3600.0,
                     EnrolledUsersCount = c.Enrollments.Count,
