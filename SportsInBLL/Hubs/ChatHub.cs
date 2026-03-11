@@ -112,7 +112,7 @@ namespace SportsInBLL.Hubs
             await Clients.User(senderId).SendAsync("MessageStatusChanged", messageId, (int)MessageStatus.Delivered);
         }
 
-        public async Task NotifySeen(string senderId, Guid? groupId)
+        public async Task NotifySeen(string? senderId, Guid? groupId)
         {
             var currentUserId = Context.UserIdentifier;
             if (currentUserId == null) return;
@@ -121,7 +121,7 @@ namespace SportsInBLL.Hubs
 
             if (groupId.HasValue)
                 await Clients.Group(groupId.Value.ToString()).SendAsync("ConversationSeen", currentUserId, groupId);
-            else
+            else if (!string.IsNullOrEmpty(senderId))
                 await Clients.User(senderId).SendAsync("ConversationSeen", currentUserId, null);
         }
 
