@@ -27,6 +27,11 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> CreateAdAsync(AdFormDto dto, string userId)
         {
+            if (dto.EndDate < dto.StartDate)
+            {
+                return AuthResponseDto.Failure("End date must be strictly after the start date.");
+            }
+
             var activeSub = await _unitOfWork.GetRepository<UserSubscription>().GetQueryable()
                 .Where(s => s.AppUserId == userId && s.IsActive && s.EndDate > DateTime.UtcNow)
                 .OrderByDescending(s => s.StartDate)
@@ -53,6 +58,8 @@ namespace SportsInBLL.Services
                 Description = dto.Description,
                 MediaUrl = mediaUrl,
                 Price = isFreeFromPackage ? 0 : dto.Price,
+                ActionUrl = dto.ActionUrl,
+                ActionText = dto.ActionText,
                 IsPaid = isFreeFromPackage,
                 IsActive = isFreeFromPackage,
                 StartDate = dto.StartDate,
@@ -105,11 +112,18 @@ namespace SportsInBLL.Services
             if (ad == null || ad.IsDeleted)
                 return AuthResponseDto.Failure("Unauthorized or Ad not found.");
 
+            if (dto.EndDate < dto.StartDate)
+            {
+                return AuthResponseDto.Failure("End date must be strictly after the start date.");
+            }
+
             ad.Title = dto.Title;
             ad.Description = dto.Description;
             ad.StartDate = dto.StartDate;
             ad.EndDate = dto.EndDate;
             ad.Price = dto.Price;
+            ad.ActionUrl = dto.ActionUrl;
+            ad.ActionText = dto.ActionText;
             ad.SportTypeId = dto.SportTypeId;
             ad.VideoDuration = dto.VideoDuration;
             ad.UpdatedAt = DateTime.UtcNow;
@@ -205,6 +219,11 @@ namespace SportsInBLL.Services
                     Title = a.Title,
                     Description = a.Description,
                     MediaUrl = a.MediaUrl,
+                    Price = a.Price,
+                    ActionUrl = a.ActionUrl,
+                    ActionText = a.ActionText,
+                    StartDate = a.StartDate,
+                    EndDate = a.EndDate,
                     IsActive = a.IsActive,
                     IsPaid = a.IsPaid,
                     VideoDuration = a.VideoDuration,
@@ -231,6 +250,7 @@ namespace SportsInBLL.Services
                         FullName = a.AppUser.Name.FirstName + " " + a.AppUser.Name.SecondName,
                         ProfilePictureUrl = a.AppUser.ProfilePicture,
                     },
+
                     LikesCount = a.Likes.Count(l => !l.IsDeleted),
                     CommentsCount = a.Comments.Count(c => !c.IsDeleted),
                     IsLikedByCurrentUser = a.Likes.Any(l => l.AppUserId == userId && !l.IsDeleted)
@@ -324,6 +344,11 @@ namespace SportsInBLL.Services
                     Title = a.Title,
                     Description = a.Description,
                     MediaUrl = a.MediaUrl,
+                    Price = a.Price,
+                    ActionUrl = a.ActionUrl,
+                    ActionText = a.ActionText,
+                    StartDate = a.StartDate,
+                    EndDate = a.EndDate,
                     IsActive = a.IsActive,
                     IsPaid = a.IsPaid,
                     VideoDuration = a.VideoDuration,
@@ -350,6 +375,7 @@ namespace SportsInBLL.Services
                         FullName = a.AppUser.Name.FirstName + " " + a.AppUser.Name.SecondName,
                         ProfilePictureUrl = a.AppUser.ProfilePicture
                     },
+
                     LikesCount = a.Likes.Count(l => !l.IsDeleted),
                     CommentsCount = a.Comments.Count(c => !c.IsDeleted),
                     IsLikedByCurrentUser = a.Likes.Any(l => l.AppUserId == userId && !l.IsDeleted)
@@ -464,6 +490,11 @@ namespace SportsInBLL.Services
                     Title = a.Title,
                     Description = a.Description,
                     MediaUrl = a.MediaUrl,
+                    Price = a.Price,
+                    ActionUrl = a.ActionUrl,
+                    ActionText = a.ActionText,
+                    StartDate = a.StartDate,
+                    EndDate = a.EndDate,
                     IsActive = a.IsActive,
                     IsPaid = a.IsPaid,
                     VideoDuration = a.VideoDuration,

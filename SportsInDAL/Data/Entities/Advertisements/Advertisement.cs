@@ -6,6 +6,8 @@
         public string Description { get; set; } = null!;
         public string? MediaUrl { get; set; }
         public decimal Price { get; set; }
+        public string? ActionUrl { get; set; }
+        public string? ActionText { get; set; }
         public bool IsPaid { get; set; } = false;
         public bool IsActive { get; set; }
 
