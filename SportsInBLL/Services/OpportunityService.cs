@@ -3,6 +3,7 @@ using SportsInBLL.DTOs.OpportunityDtos;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Repositories;
 
 namespace SportsInBLL.Services
@@ -15,7 +16,7 @@ namespace SportsInBLL.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICloudinaryService _cloudinaryService;
         public OpportunityService(IUnitOfWork unitOfWork
-            ,ICloudinaryService cloudinaryService)
+            , ICloudinaryService cloudinaryService)
         {
             _unitOfWork = unitOfWork;
             _cloudinaryService = cloudinaryService;
@@ -101,7 +102,7 @@ namespace SportsInBLL.Services
 
 
 
-        public async Task<OpportunityDetailsFormDto?> GetOpportunityForEditAsync(Guid id,string userId)
+        public async Task<OpportunityDetailsFormDto?> GetOpportunityForEditAsync(Guid id, string userId)
         {
             try
             {
@@ -120,7 +121,7 @@ namespace SportsInBLL.Services
                         SportTypeId = o.SportTypeId,
                         uploadedMediaUrl = o.MediaUrl
                     }).FirstOrDefaultAsync();
-                OpportunityDetailsFormDto!.isAlreadyApplied= isAlreadyApplied;
+                OpportunityDetailsFormDto!.isAlreadyApplied = isAlreadyApplied;
                 return OpportunityDetailsFormDto;
 
             }
@@ -136,23 +137,19 @@ namespace SportsInBLL.Services
         {
             try
             {
-                // 1. Fetch the opportunity to validate its state
                 var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
                     .AsNoTracking()
                     .FirstOrDefaultAsync(o => o.Id == opportunityId);
 
-                // 2. Validation Rules
-                if (opportunity == null) return false; // Opportunity doesn't exist
-                if (!opportunity.IsActive || opportunity.EndDate < DateTime.UtcNow) return false; // Expired or Inactive
-                if (opportunity.PublisherId == userId) return false; // Publisher cannot apply to their own opportunity
+                if (opportunity == null) return false;
+                if (!opportunity.IsActive || opportunity.EndDate < DateTime.UtcNow) return false;
+                if (opportunity.PublisherId == userId) return false;
 
-                // 3. Check for duplicate application
                 var alreadyApplied = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
                     .AnyAsync(a => a.OpportunityId == opportunityId && a.ApplicantId == userId);
 
                 if (alreadyApplied) return false;
 
-                // 4. Create and Save
                 var application = new OpportunityApplication
                 {
                     OpportunityId = opportunityId,
@@ -161,14 +158,23 @@ namespace SportsInBLL.Services
                     AppliedDate = DateTime.UtcNow
                 };
 
-                await _unitOfWork.GetRepository<OpportunityApplication>().AddAsync(application);
+                // تسجيل إن اليوزر ده عمل Apply، عشان جورس يرشحله فرص شبهها!
+                var log = new ActivityLog
+                {
+                    AppUserId = userId,
+                    ActionType = ActivityAction.Apply, // تأكدي إن Apply موجودة في الـ Enum
+                    EntityType = ActivityEntity.Opportunity,
+                    EntityId = opportunityId.ToString(),
+                    Timestamp = DateTime.UtcNow
+                };
 
-                // CompleteAsync will hit the database
+                await _unitOfWork.GetRepository<OpportunityApplication>().AddAsync(application);
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
+
                 return await _unitOfWork.CompleteAsync() > 0;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Log the error (ex) here if you have a logger
                 return false;
             }
         }
@@ -269,44 +275,73 @@ namespace SportsInBLL.Services
         {
             try
             {
-                // 1. CK_Opportunity_Title_NotEmpty: Ensure title is not just whitespace
-                if (string.IsNullOrWhiteSpace(model.Title))
-                    return false;
+                if (string.IsNullOrWhiteSpace(model.Title)) return false;
+                if (model.SportTypeId <= 0 || model.SportTypeId > 5) return false;
+                if (model.EndDate <= DateTime.UtcNow) return false;
 
-                // 2. CK_Opportunity_SportTypeId_Positive: Ensure valid positive ID
-                if (model.SportTypeId <= 0 || model.SportTypeId > 5)
-                    return false;
-
-                if (model.EndDate <= DateTime.UtcNow)
-                    return false;
                 var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == id);
 
-                if (opportunity == null || opportunity.PublisherId != currentUserId)
-                    return false;
+                if (opportunity == null || opportunity.PublisherId != currentUserId) return false;
+                if (model.EndDate <= opportunity.CreatedAt) return false;
+
+                // 1. نجيب الرياضة عشان نحدث الـ Labels
+                var sport = await _unitOfWork.GetRepository<SportTypeEntity>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(s => s.Id == model.SportTypeId);
+
+                if (sport == null) return false;
+
+                var labelsList = new List<string> { "opportunity", $"{sport.Name.Replace(" ", "")}" };
+
                 if (model.MediaFile != null)
                 {
                     if (model.MediaFile.ContentType.StartsWith("video/"))
+                    {
                         opportunity.MediaUrl = await _cloudinaryService.UploadVideoAsync(model.MediaFile);
+                        labelsList.Add("Video");
+                    }
                     else if (model.MediaFile.ContentType.StartsWith("image/"))
+                    {
                         opportunity.MediaUrl = await _cloudinaryService.UploadImageAsync(model.MediaFile);
+                        labelsList.Add("Image");
+                    }
                 }
                 else if (!string.IsNullOrEmpty(model.uploadedMediaUrl))
                 {
                     opportunity.MediaUrl = model.uploadedMediaUrl;
+                    labelsList.Add(opportunity.MediaUrl.Contains("video", StringComparison.OrdinalIgnoreCase) ? "Media_Video" : "Media_Image");
                 }
-                // Extra Validation: EndDate must be after the original record's CreatedAt
-                if (model.EndDate <= opportunity.CreatedAt)
-                    return false;
+                else if (!string.IsNullOrEmpty(opportunity.MediaUrl))
+                {
+                    // نحافظ على الـ Label القديم لو مفيش ميديا جديدة اترفعت
+                    labelsList.Add(opportunity.MediaUrl.Contains("video", StringComparison.OrdinalIgnoreCase) ? "Media_Video" : "Media_Image");
+                }
+                else
+                {
+                    labelsList.Add("TextOnly");
+                }
 
                 opportunity.Title = model.Title;
                 opportunity.Description = model.Description;
                 opportunity.Requirements = model.Requirements;
                 opportunity.EndDate = model.EndDate;
                 opportunity.SportTypeId = model.SportTypeId;
-                opportunity.MediaUrl = model.uploadedMediaUrl;
+                opportunity.GorseLabels = string.Join(",", labelsList); // تحديث الـ Labels
+
+                // 2. نسجل الـ Activity إن اليوزر عمل Edit
+                var log = new ActivityLog
+                {
+                    AppUserId = currentUserId,
+                    ActionType = ActivityAction.Edit,
+                    EntityType = ActivityEntity.Opportunity,
+                    EntityId = opportunity.Id.ToString(),
+                    Timestamp = DateTime.UtcNow
+                };
 
                 _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
+
                 return await _unitOfWork.CompleteAsync() > 0;
             }
             catch
@@ -318,39 +353,51 @@ namespace SportsInBLL.Services
         {
             try
             {
-                // --- Business Rules (Sync with Database Check Constraints) ---
-
-                // 1. CK_Opportunity_Title_NotEmpty
                 if (string.IsNullOrWhiteSpace(model.Title))
                     return false;
 
+                if (model.SportTypeId <= 0 || model.SportTypeId > 5)
+                    return false;
+
+                if (model.EndDate <= DateTime.UtcNow)
+                    return false;
+
+                // 1. نجيب نوع الرياضة عشان الـ Labels
+                var sport = await _unitOfWork.GetRepository<SportTypeEntity>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(s => s.Id == model.SportTypeId);
+
+                if (sport == null) return false;
+
+                // 2. نجهز الـ Labels الأساسية
+                var labelsList = new List<string> { "opportunity", $"{sport.Name.Replace(" ", "")}" };
+
                 string? uploadedMediaUrl = null;
+
                 if (model.MediaFile != null)
                 {
                     if (model.MediaFile.ContentType.StartsWith("video/"))
                     {
                         uploadedMediaUrl = await _cloudinaryService.UploadVideoAsync(model.MediaFile);
+                        labelsList.Add("Video");
                     }
                     else if (model.MediaFile.ContentType.StartsWith("image/"))
                     {
                         uploadedMediaUrl = await _cloudinaryService.UploadImageAsync(model.MediaFile);
+                        labelsList.Add("Image");
                     }
                 }
                 else if (!string.IsNullOrEmpty(model.uploadedMediaUrl))
                 {
                     uploadedMediaUrl = model.uploadedMediaUrl;
+                    // لو اليوزر باعت رابط جاهز، نحاول نعرف هو صورة ولا فيديو
+                    labelsList.Add(uploadedMediaUrl.Contains("video", StringComparison.OrdinalIgnoreCase) ? "Media_Video" : "Media_Image");
+                }
+                else
+                {
+                    labelsList.Add("TextOnly");
                 }
 
-                // 2. CK_Opportunity_SportTypeId_Positive
-                if (model.SportTypeId <= 0 || model.SportTypeId>5)
-                    return false;
-
-                // 3. CK_Opportunity_EndDate_After_CreatedAt
-                // New opportunities must have an end date in the future
-                if (model.EndDate <= DateTime.UtcNow)
-                    return false;
-
-                // Mapping DTO to Entity
                 var opportunity = new Opportunity
                 {
                     Id = Guid.NewGuid(),
@@ -359,13 +406,26 @@ namespace SportsInBLL.Services
                     Requirements = model.Requirements,
                     EndDate = model.EndDate,
                     SportTypeId = model.SportTypeId,
-                    MediaUrl = model.uploadedMediaUrl,
+                    MediaUrl = uploadedMediaUrl,
                     PublisherId = currentUserId,
                     CreatedAt = DateTime.UtcNow,
-                    IsActive = true // Active by default on creation
+                    IsActive = true,
+                    GorseLabels = string.Join(",", labelsList) // حفظ الـ Labels
+                };
+
+                // 3. نسجل الـ Activity إن اليوزر ده عمل كرييت لفرصة
+                var log = new ActivityLog
+                {
+                    AppUserId = currentUserId,
+                    ActionType = ActivityAction.Create,
+                    EntityType = ActivityEntity.Opportunity,
+                    EntityId = opportunity.Id.ToString(),
+                    Timestamp = DateTime.UtcNow
                 };
 
                 await _unitOfWork.GetRepository<Opportunity>().AddAsync(opportunity);
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
+
                 return await _unitOfWork.CompleteAsync() > 0;
             }
             catch
@@ -416,9 +476,9 @@ namespace SportsInBLL.Services
         /// </summary>
         public async Task<PagedResultDto<OpportunityReadDto>> GetTargetOpportunitiesAsync(string targetId, int pageNumber, int pageSize)
         {
-           var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
-                .AsNoTracking()
-                .Where(o => o.PublisherId == targetId && o.IsActive);
+            var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                 .AsNoTracking()
+                 .Where(o => o.PublisherId == targetId && o.IsActive);
             var totalCount = await query.CountAsync();
             var items = await query
                 .OrderByDescending(o => o.CreatedAt)

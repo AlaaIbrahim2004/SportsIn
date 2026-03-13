@@ -23,21 +23,38 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> CreatePostAsync(PostDetailsFormDto model, string userId)
         {
-            var sportExists = await _unitOfWork.GetRepository<SportTypeEntity>()
+            // 1. التعديل هنا: هنجيب الكيان نفسه عشان محتاجين اسمه للـ Labels
+            var sport = await _unitOfWork.GetRepository<SportTypeEntity>()
                 .GetQueryable()
-                .AnyAsync(s => s.Id == model.SportTypeId);
+                .FirstOrDefaultAsync(s => s.Id == model.SportTypeId);
 
-            if (!sportExists)
+            if (sport == null)
                 return AuthResponseDto.Failure("Invalid Sport Type.");
 
             string? mediaUrl = null;
 
+            // 2. هنجهز لستة نحط فيها الـ Labels بتاعتنا
+            var labelsList = new List<string> { "post" };
+
+            // هنضيف اسم الرياضة للـ Labels (شيلنا المسافات عشان Gorse بيحب الكلمة واحدة)
+            labelsList.Add($"{sport.Name.Replace(" ", "")}");
+
             if (model.MediaFile != null)
             {
                 if (model.MediaFile.ContentType.Contains("image"))
+                {
                     mediaUrl = await _cloudinary.UploadImageAsync(model.MediaFile);
+                    labelsList.Add("Image"); // Label للصورة
+                }
                 else if (model.MediaFile.ContentType.Contains("video"))
+                {
                     mediaUrl = await _cloudinary.UploadVideoAsync(model.MediaFile);
+                    labelsList.Add("Video"); // Label للفيديو
+                }
+            }
+            else
+            {
+                labelsList.Add("TextOnly"); // لو مفيش ميديا خالص
             }
 
             var postId = Guid.NewGuid();
@@ -50,7 +67,9 @@ namespace SportsInBLL.Services
                 MediaUrl = mediaUrl,
                 AppUserId = userId,
                 SportTypeId = model.SportTypeId,
-                IsActive = true
+                IsActive = true,
+                // 3. التعديل هنا: هنحول اللستة لـ String مفصول بفاصلة ونحفظه
+                GorseLabels = string.Join(",", labelsList)
             };
 
             var log = new ActivityLog
@@ -279,45 +298,65 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> UpdatePostAsync(Guid postId, PostDetailsFormDto model, string userId)
         {
-
             var post = await _unitOfWork.GetRepository<Post>().GetByIdAsync(postId);
 
             if (post == null || post.AppUserId != userId)
                 return AuthResponseDto.Failure("Unauthorized or Post not found.");
 
-
-            var sportExists = await _unitOfWork.GetRepository<SportTypeEntity>()
+            // 1. نتأكد إن الرياضة موجودة ونجيب اسمها
+            var sport = await _unitOfWork.GetRepository<SportTypeEntity>()
                .GetQueryable()
-               .AnyAsync(s => s.Id == model.SportTypeId);
+               .FirstOrDefaultAsync(s => s.Id == model.SportTypeId);
 
-            if (!sportExists)
+            if (sport == null)
                 return AuthResponseDto.Failure("Invalid Sport Type.");
-
 
             post.Title = model.Title;
             post.Description = model.Description;
             post.SportTypeId = model.SportTypeId;
-            // Sure
             post.UpdatedAt = DateTime.UtcNow;
+
+            // 2. نجهز الـ Labels الجديدة بناءً على التعديل
+            var labelsList = new List<string> { "post", $"{sport.Name.Replace(" ", "")}" };
 
             if (model.MediaFile != null)
             {
                 if (model.MediaFile.ContentType.Contains("image"))
+                {
                     post.MediaUrl = await _cloudinary.UploadImageAsync(model.MediaFile);
+                    labelsList.Add("Image");
+                }
                 else if (model.MediaFile.ContentType.Contains("video"))
+                {
                     post.MediaUrl = await _cloudinary.UploadVideoAsync(model.MediaFile);
+                    labelsList.Add("Video");
+                }
             }
+            else
+            {
+                // لو مفيش ملف جديد اترفع، نشوف القديم كان إيه عشان نحتفظ بالـ Label بتاعه
+                if (!string.IsNullOrEmpty(post.MediaUrl))
+                {
+                    labelsList.Add(post.MediaUrl.Contains("video", StringComparison.OrdinalIgnoreCase) ? "Video" : "Image");
+                }
+                else
+                {
+                    labelsList.Add("TextOnly");
+                }
+            }
+
+            // 3. نحدث الـ Labels في الداتابيز
+            post.GorseLabels = string.Join(",", labelsList);
 
             var log = new ActivityLog
             {
                 AppUserId = userId,
-                ActionType = ActivityAction.Edit, // Enum
+                ActionType = ActivityAction.Edit,
                 EntityType = ActivityEntity.Post,
                 EntityId = postId.ToString(),
                 Timestamp = DateTime.UtcNow
             };
 
-            //_unitOfWork.Posts.Update(post);
             await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
 
             var result = await _unitOfWork.CompleteAsync();
@@ -326,7 +365,6 @@ namespace SportsInBLL.Services
                 ? AuthResponseDto.Success("Post updated successfully.")
                 : AuthResponseDto.Failure("No changes were made or update failed.");
         }
-
 
 
         public async Task<AuthResponseDto> DeletePostAsync(Guid postId, string userId)

@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SportsInDAL.Data.Entities
+﻿namespace SportsInDAL.Data.Entities
 {
     /// <summary>
     /// Opportunity Entity - Optimized for high performance search.
@@ -27,5 +25,8 @@ namespace SportsInDAL.Data.Entities
 
         public int SportTypeId { get; set; }
         public virtual SportTypeEntity SportType { get; set; } = null!;
+        #region Recommendation
+        public string? GorseLabels { get; set; }
+        #endregion
     }
 }

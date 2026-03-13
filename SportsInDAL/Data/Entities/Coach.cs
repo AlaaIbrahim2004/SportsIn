@@ -12,7 +12,9 @@ namespace SportsInDAL.Data.Entities
         public SportType SportType { get; set; }
         public AppUser ApplicationUser { get; set; } = null!;
         public string AppUserId { get; set; } = null!;
-
+        #region Recommendation
+        public string? GorseLabels { get; set; }
+        #endregion
 
     }
 }

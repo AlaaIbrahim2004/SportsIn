@@ -40,6 +40,27 @@ namespace SportsInBLL.Services
                 course.ThumbnailUrl = await _cloudinary.UploadImageAsync(dto.ThumbnailFile);
             }
 
+            // --- بداية إضافة الـ Labels الخاصة بـ Gorse ---
+            string sportName = Enum.GetName(typeof(SportType), dto.SportTypeId) ?? "General";
+
+            string priceLabel;
+            if (dto.Price == 0) priceLabel = "Price_Free";
+            else if (dto.Price <= 500) priceLabel = "Price_Low";
+            else if (dto.Price <= 2000) priceLabel = "Price_Medium";
+            else priceLabel = "Price_High";
+
+            var labels = new List<string>
+            {
+                "course",
+                $"{sportName}",
+                priceLabel,
+                $"Creator_{creatorId}",
+                "Video"
+            };
+
+            course.GorseLabels = string.Join(",", labels);
+            // --- نهاية إضافة الـ Labels ---
+
             // 3. Add to Database
             await _unitOfWork.GetRepository<Course>().AddAsync(course);
 
@@ -60,7 +81,6 @@ namespace SportsInBLL.Services
                 ? AuthResponseDto.Success("Course created successfully!")
                 : AuthResponseDto.Failure("Failed to create the course.");
         }
-
 
         public async Task<AuthResponseDto> AddLessonAsync(Guid courseId, LessonFormDto dto, string currentUserId)
         {
@@ -121,6 +141,7 @@ namespace SportsInBLL.Services
                 return AuthResponseDto.Failure("Unauthorized or Course not found.");
             }
 
+            // هنا الداتا الجديدة بتنزل في الأوبجيكت بتاع الكورس
             _mapper.Map(dto, course);
 
             if (dto.ThumbnailFile != null)
@@ -133,6 +154,33 @@ namespace SportsInBLL.Services
             }
 
             course.UpdatedAt = DateTime.UtcNow;
+
+            // --- بداية تحديث الـ Labels الخاصة بـ Gorse بناءً على الداتا الجديدة ---
+
+            // 1. استخراج اسم الرياضة من الـ enum
+            string sportName = Enum.GetName(typeof(SportType), dto.SportTypeId) ?? "General";
+
+            // 2. تحديد الشريحة السعرية الجديدة
+            string priceLabel;
+            if (dto.Price == 0) priceLabel = "Price_Free";
+            else if (dto.Price <= 500) priceLabel = "Price_Low";
+            else if (dto.Price <= 2000) priceLabel = "Price_Medium";
+            else priceLabel = "Price_High";
+
+            // 3. تجميع الـ Labels (استخدمنا currentUserId كـ Creator عشان هو صاحب الكورس)
+            var labels = new List<string>
+            {
+                "course",
+                $"{sportName}",
+                priceLabel,
+                $"Creator_{currentUserId}",
+                "Video"
+            };
+
+            // 4. حفظها في الكيان
+            course.GorseLabels = string.Join(",", labels);
+
+            // --- نهاية تحديث الـ Labels ---
 
             repo.Update(course);
 

@@ -14,5 +14,9 @@
 
         public int SportTypeId { get; set; }
         public virtual SportTypeEntity SportType { get; set; } = null!;
+
+        #region Recommendation
+        public string? GorseLabels { get; set; }
+        #endregion
     }
 }

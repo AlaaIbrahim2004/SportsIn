@@ -511,6 +511,9 @@ namespace SportsInDAL.Migrations
                     b.Property<DateOnly>("Foundation_Date")
                         .HasColumnType("date");
 
+                    b.Property<string>("GorseLabels")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("ClubId");
 
                     b.HasIndex("AppUserId")
@@ -551,6 +554,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<int>("Experience_Years")
                         .HasColumnType("int");
+
+                    b.Property<string>("GorseLabels")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Specialist")
                         .HasColumnType("nvarchar(max)");
@@ -603,6 +609,9 @@ namespace SportsInDAL.Migrations
                         .IsRequired()
                         .HasMaxLength(1500)
                         .HasColumnType("nvarchar(1500)");
+
+                    b.Property<string>("GorseLabels")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -811,6 +820,9 @@ namespace SportsInDAL.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("GorseLabels")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Industry")
                         .HasColumnType("nvarchar(max)");
 
@@ -842,6 +854,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("GorseLabels")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -1154,6 +1169,9 @@ namespace SportsInDAL.Migrations
                     b.Property<bool>("Club")
                         .HasColumnType("bit");
 
+                    b.Property<string>("GorseLabels")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<double>("Height")
                         .HasColumnType("float");
 
@@ -1196,6 +1214,9 @@ namespace SportsInDAL.Migrations
                         .IsRequired()
                         .HasMaxLength(700)
                         .HasColumnType("nvarchar(700)");
+
+                    b.Property<string>("GorseLabels")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -1386,6 +1407,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<int>("Experience_Years")
                         .HasColumnType("int");
+
+                    b.Property<string>("GorseLabels")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("NumberOfPlayer")
                         .HasColumnType("int");

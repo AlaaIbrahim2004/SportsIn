@@ -10,6 +10,8 @@ namespace SportsInDAL.Data.Entities
         public int NumberOfPlayer { get; set; }
         public AppUser ApplicationUser { get; set; } = null!;
         public string AppUserId { get; set; } = null!;
-
+        #region Recommendation
+        public string? GorseLabels { get; set; }
+        #endregion
     }
 }
