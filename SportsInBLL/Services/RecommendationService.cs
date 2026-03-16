@@ -1,0 +1,203 @@
+﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using SportsInBLL.Interfaces;
+using SportsInDAL.Data.Entities.Enums;
+using System.Net.Http.Json;
+
+namespace SportsInBLL.Services
+{
+    public class RecommendationService : IRecommendationService
+    {
+        private readonly HttpClient _httpClient;
+        private readonly ILogger<RecommendationService> _logger;
+
+        public RecommendationService(HttpClient httpClient, ILogger<RecommendationService> logger, IConfiguration config)
+        {
+            _httpClient = httpClient;
+            _logger = logger;
+
+            var baseUrl = config["GorseSettings:BaseUrl"];
+            var apiKey = config["GorseSettings:ApiKey"];
+            // التأكد إن الإعدادات موجودة عشان الكود ميضربش
+            if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(apiKey))
+            {
+                _logger.LogWarning("[Gorse] BaseUrl or ApiKey is missing in appsettings.json! Using fallbacks.");
+                baseUrl ??= "http://20.216.129.236:8087/";
+                apiKey ??= "SportsIn_Secret_Key_2026";
+            }
+
+            _httpClient.BaseAddress = new Uri(baseUrl);
+
+            if (!_httpClient.DefaultRequestHeaders.Contains("X-API-Key"))
+            {
+                _httpClient.DefaultRequestHeaders.Add("X-API-Key", apiKey);
+            }
+        }
+
+        // ==========================================
+        // 1. DATA INJECTION (تغذية جورس بالبيانات)
+        // ==========================================
+
+        public async Task SyncUserAsync(string userId, string? gorseLabels)
+        {
+            try
+            {
+                // تحويل الـ String لمصفوفة
+                var labelsList = string.IsNullOrWhiteSpace(gorseLabels)
+                    ? new List<string>()
+                    : gorseLabels.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                 .Select(l => l.Trim())
+                                 .ToList();
+
+                var body = new
+                {
+                    UserId = $"user_{userId}",
+                    Labels = labelsList
+                };
+
+                var response = await _httpClient.PostAsJsonAsync("/api/user", body);
+                response.EnsureSuccessStatusCode();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"[Gorse] Failed to sync user {userId}");
+            }
+        }
+
+        public async Task SyncItemAsync(string itemId, List<string> categories, List<string> labels, bool isHidden = false)
+        {
+            try
+            {
+                var body = new
+                {
+                    ItemId = $"{categories[0]}_{itemId}",
+                    IsHidden = isHidden,
+                    Categories = categories ?? new List<string>(),
+                    Labels = labels ?? new List<string>(),
+                    Timestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+                };
+
+                var response = await _httpClient.PostAsJsonAsync("/api/item", body);
+                response.EnsureSuccessStatusCode();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"[Gorse] Failed to sync item {itemId}");
+            }
+        }
+
+        public async Task SendFeedbackAsync(string feedbackType, string userId, string itemId, ActivityEntity entityType, ActivityAction actionType)
+        {
+            try
+            {
+                var body = new[]
+                {
+                    new
+                    {
+                        FeedbackType = feedbackType,
+                        UserId = $"user_{userId}",
+                        ItemId = $"{entityType.ToString().ToLower()}_{itemId}",
+                        Timestamp = DateTime.UtcNow.ToString("o") // تنسيق الوقت الدولي
+                    }
+                };
+
+                var response = await _httpClient.PostAsJsonAsync("/api/feedback", body);
+                response.EnsureSuccessStatusCode();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"[Gorse] Failed to send feedback {feedbackType} for user {userId} on item {itemId}");
+            }
+        }
+
+        public async Task DeleteFeedbackAsync(string feedbackType, string userId, string itemId, ActivityEntity entityType)
+        {
+            try
+            {
+                // بنظبط الـ IDs بنفس الطريقة عشان جورس يفهمنا
+                string formattedUserId = $"user_{userId}";
+                string formattedItemId = $"{entityType.ToString().ToLower()}_{itemId}";
+
+                // جورس بيستخدم الـ DELETE method للمسار ده
+                var response = await _httpClient.DeleteAsync($"/api/feedback/{feedbackType}/{formattedUserId}/{formattedItemId}");
+                response.EnsureSuccessStatusCode();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"[Gorse] Failed to delete feedback {feedbackType} for user {userId} on item {itemId}");
+            }
+        }
+        // ==========================================
+        // 2. DATA RETRIEVAL (جلب الترشيحات والداتا)
+        // ==========================================
+
+        public async Task<List<string>> GetRecommendationsAsync(string userId, string category, int count = 10)
+        {
+            try
+            {
+                // غيري السطر ده
+                var response = await _httpClient.GetAsync($"/api/recommend/user_{userId}?category={category}&n={count}");
+                if (response.IsSuccessStatusCode)
+                {
+                    var results = await response.Content.ReadFromJsonAsync<List<string>>();
+                    return results ?? new List<string>();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"[Gorse] Failed to get recommendations for user {userId}");
+            }
+
+            return new List<string>();
+        }
+
+        public async Task<List<string>> GetLatestAsync(string category, int count = 10)
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync($"/api/latest/{category}?n={count}");
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var latestItems = await response.Content.ReadFromJsonAsync<List<GorseItemResponse>>();
+                    return latestItems?.Select(x => x.ItemId).ToList() ?? new List<string>();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Gorse] Failed to get latest items.");
+            }
+
+            return new List<string>();
+        }
+
+        public async Task<List<string>> GetPopularAsync(string category, int count = 10)
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync($"/api/popular/{category}?n={count}");
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var popularItems = await response.Content.ReadFromJsonAsync<List<GorseItemResponse>>();
+                    return popularItems?.Select(x => x.ItemId).ToList() ?? new List<string>();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Gorse] Failed to get popular items.");
+            }
+
+            return new List<string>();
+        }
+
+        // ==========================================
+        // HELPER CLASSES
+        // ==========================================
+
+        private class GorseItemResponse
+        {
+            public string ItemId { get; set; } = string.Empty;
+        }
+    }
+}

@@ -14,11 +14,13 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICloudinaryService _cloudinary;
+        private readonly IRecommendationService _recommendationService;
 
-        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary)
+        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _cloudinary = cloudinary;
+            _recommendationService = recommendationService;
         }
 
         public async Task<AuthResponseDto> CreatePostAsync(PostDetailsFormDto model, string userId)
@@ -85,9 +87,28 @@ namespace SportsInBLL.Services
 
             var result = await _unitOfWork.CompleteAsync();
 
-            return result > 0
-                ? AuthResponseDto.Success("Post created successfully!")
-                : AuthResponseDto.Failure("Failed to create post.");
+            if (result > 0)
+            {
+                // 1. تسجيل البوست في جورس
+                await _recommendationService.SyncItemAsync(
+                    itemId: post.Id.ToString(),
+                    categories: new List<string> { "post" },
+                    labels: labelsList
+                );
+
+                // 2. تسجيل إن اليوزر ده عمل كريت للبوست
+                await _recommendationService.SendFeedbackAsync(
+                    feedbackType: "Create", // نوع التفاعل
+                    userId: userId,
+                    itemId: post.Id.ToString(),
+                    entityType: ActivityEntity.Post,
+                    actionType: ActivityAction.Create
+                );
+
+                return AuthResponseDto.Success("Post created successfully!");
+            }
+
+            return AuthResponseDto.Failure("Failed to create post.");
         }
 
 
@@ -159,19 +180,186 @@ namespace SportsInBLL.Services
             await _unitOfWork.GetRepository<ActivityLog>().AddAsync(viewLog);
             await _unitOfWork.CompleteAsync();
 
+            // ===== إضافة جورس: تسجيل مشاهدة (Read Feedback) =====
+            await _recommendationService.SendFeedbackAsync(
+                feedbackType: "View",
+                userId: userId,
+                itemId: postId.ToString(),
+                entityType: ActivityEntity.Post,
+                actionType: ActivityAction.View
+            );
             return postDto;
         }
 
 
+        //public async Task<PagedResultDto<PostResponseDto>> GetDiscoveryFeedAsync(
+        //  string currentUserId,
+        //  string? targetUserId = null,
+        //  bool fetchOnlyInactive = false,
+        //  string? searchTerm = null,
+        //  int? sportTypeId = null,
+        //  int pageNumber = 1,
+        //  int pageSize = 10)
+        //{
+        //    var query = _unitOfWork.GetRepository<Post>().GetQueryable()
+        //        .AsNoTracking()
+        //        .Where(p => !p.IsDeleted);
+
+        //    if (fetchOnlyInactive)
+        //    {
+        //        if (currentUserId == targetUserId)
+        //        {
+        //            query = query.Where(p => !p.IsActive);
+        //        }
+        //        else
+        //        {
+        //            query = query.Where(p => p.IsActive);
+        //        }
+        //    }
+        //    else
+        //    {
+        //        query = query.Where(p => p.IsActive);
+        //    }
+
+
+        //    if (!string.IsNullOrWhiteSpace(targetUserId))
+        //    {
+        //        query = query.Where(p => p.AppUserId == targetUserId);
+        //    }
+
+
+        //    if (!string.IsNullOrWhiteSpace(searchTerm) || (sportTypeId.HasValue && sportTypeId > 0))
+        //    {
+        //        var logInfo = $"SearchTerm: {searchTerm ?? "None"}, SportTypeId: {sportTypeId ?? 0}";
+
+        //        var searchLog = new ActivityLog
+        //        {
+        //            AppUserId = currentUserId,
+        //            ActionType = ActivityAction.Search,
+        //            EntityType = ActivityEntity.Post,
+        //            Timestamp = DateTime.UtcNow,
+        //            AdditionalInfo = logInfo
+        //        };
+
+        //        await _unitOfWork.GetRepository<ActivityLog>().AddAsync(searchLog);
+        //    }
+
+        //    if (!string.IsNullOrWhiteSpace(searchTerm))
+        //    {
+        //        searchTerm = searchTerm.Trim().ToLower();
+        //        query = query.Where(p => p.Title.ToLower().Contains(searchTerm) ||
+        //                               p.Description.ToLower().Contains(searchTerm));
+        //    }
+
+        //    if (sportTypeId.HasValue && sportTypeId > 0)
+        //    {
+        //        query = query.Where(p => p.SportTypeId == sportTypeId.Value);
+        //    }
+
+        //    var totalCount = await query.CountAsync();
+
+        //    var items = await query
+        //        .OrderByDescending(p => p.CreatedAt)
+        //        .Skip((pageNumber - 1) * pageSize)
+        //        .Take(pageSize)
+        //        .Select(p => new PostResponseDto
+        //        {
+        //            Id = p.Id,
+        //            Title = p.Title,
+        //            Description = p.Description,
+        //            IsActive = p.IsActive,
+        //            MediaUrl = p.MediaUrl,
+        //            CreatedAt = p.CreatedAt,
+        //            SportTypeId = p.SportTypeId,
+
+        //            Author = new UserSummaryDto
+        //            {
+        //                UserId = p.AppUserId,
+        //                FullName = $"{p.AppUser.Name.FirstName} {p.AppUser.Name.SecondName}",
+        //                ProfilePictureUrl = p.AppUser.ProfilePicture
+        //            },
+
+        //            LikesCount = p.Likes.Count(l => !l.IsDeleted),
+        //            CommentsCount = p.Comments.Count(c => !c.IsDeleted),
+        //            IsLikedByCurrentUser = p.Likes.Any(l => l.AppUserId == currentUserId && !l.IsDeleted),
+
+        //            // Efficiently fetch top 3 Likes
+        //            TopLikers = p.Likes
+        //                .Where(l => !l.IsDeleted)
+        //                .OrderByDescending(l => l.CreatedAt)
+        //                .Take(3)
+        //                .Select(l => new LikerResponseDto
+        //                {
+        //                    UserId = l.AppUserId,
+        //                    FullName = $"{l.AppUser.Name.FirstName} {l.AppUser.Name.SecondName}",
+        //                    ProfilePictureUrl = l.AppUser.ProfilePicture,
+        //                    CreatedAt = l.CreatedAt
+        //                }).ToList(),
+
+        //            // Efficiently fetch top 3 Comments
+        //            TopComments = p.Comments
+        //                .Where(c => !c.IsDeleted)
+        //                .OrderByDescending(c => c.CreatedAt)
+        //                .Take(3)
+        //                .Select(c => new CommentResponseDto
+        //                {
+        //                    CommentId = c.Id,
+        //                    Text = c.Text,
+        //                    CreatedAt = c.CreatedAt,
+        //                    UserId = c.AppUserId,
+        //                    FullName = $"{c.AppUser.Name.FirstName} {c.AppUser.Name.SecondName}",
+        //                    ProfilePictureUrl = c.AppUser.ProfilePicture
+        //                }).ToList()
+        //        })
+        //        .ToListAsync();
+
+        //    await _unitOfWork.CompleteAsync();
+
+
+        //    return new PagedResultDto<PostResponseDto>
+        //    {
+        //        Items = items,
+        //        TotalCount = totalCount,
+        //        PageNumber = pageNumber,
+        //        PageSize = pageSize
+        //    };
+        //}
+
         public async Task<PagedResultDto<PostResponseDto>> GetDiscoveryFeedAsync(
-          string currentUserId,
-          string? targetUserId = null,
-          bool fetchOnlyInactive = false,
-          string? searchTerm = null,
-          int? sportTypeId = null,
-          int pageNumber = 1,
-          int pageSize = 10)
+         string currentUserId,
+         string? targetUserId = null,
+         bool fetchOnlyInactive = false,
+         string? searchTerm = null,
+         int? sportTypeId = null,
+         int pageNumber = 1,
+         int pageSize = 10)
         {
+            bool isMainFeed = string.IsNullOrWhiteSpace(targetUserId) &&
+                  string.IsNullOrWhiteSpace(searchTerm) &&
+                  (!sportTypeId.HasValue || sportTypeId <= 0) &&
+                  !fetchOnlyInactive;
+
+            List<string> gorseIds = new List<string>();
+
+            if (isMainFeed)
+            {
+                if (!string.IsNullOrWhiteSpace(currentUserId))
+                {
+
+                    gorseIds = await _recommendationService.GetRecommendationsAsync(currentUserId, "post", pageSize);
+
+                    // 2. لو مفيش ترشيحات (يوزر جديد)، نجيب البوستات الأكثر شعبية
+                    if (gorseIds == null || !gorseIds.Any())
+                    {
+                        gorseIds = await _recommendationService.GetPopularAsync("", pageSize);
+                    }
+                }
+                else
+                {
+                    // 3. زائر (Guest): نجيب البوستات الأكثر شعبية مباشرة
+                    gorseIds = await _recommendationService.GetPopularAsync("", pageSize);
+                }
+            }
             var query = _unitOfWork.GetRepository<Post>().GetQueryable()
                 .AsNoTracking()
                 .Where(p => !p.IsDeleted);
@@ -228,63 +416,120 @@ namespace SportsInBLL.Services
             }
 
             var totalCount = await query.CountAsync();
-
-            var items = await query
-                .OrderByDescending(p => p.CreatedAt)
-                .Skip((pageNumber - 1) * pageSize)
-                .Take(pageSize)
-                .Select(p => new PostResponseDto
-                {
-                    Id = p.Id,
-                    Title = p.Title,
-                    Description = p.Description,
-                    IsActive = p.IsActive,
-                    MediaUrl = p.MediaUrl,
-                    CreatedAt = p.CreatedAt,
-                    SportTypeId = p.SportTypeId,
-
-                    Author = new UserSummaryDto
+            List<PostResponseDto> items = new List<PostResponseDto>();
+            if (gorseIds.Any())
+            {
+                // تحويل الستيرنج لـ Guid
+                var guidIds = gorseIds
+                .Select(id => id.Replace("post_", "")) // بنشيل البريفيكس
+                .Where(id => Guid.TryParse(id, out _)) // نتأكد إنه Guid سليم
+                .Select(Guid.Parse)
+                .ToList();
+                // هنجيب الداتا من غير Skip و Take لأن جورس مدينا العدد المطلوب جاهز
+                var gorseItems = await query
+                    .Where(p => guidIds.Contains(p.Id))
+                    .Select(p => new PostResponseDto
                     {
-                        UserId = p.AppUserId,
-                        FullName = $"{p.AppUser.Name.FirstName} {p.AppUser.Name.SecondName}",
-                        ProfilePictureUrl = p.AppUser.ProfilePicture
-                    },
-
-                    LikesCount = p.Likes.Count(l => !l.IsDeleted),
-                    CommentsCount = p.Comments.Count(c => !c.IsDeleted),
-                    IsLikedByCurrentUser = p.Likes.Any(l => l.AppUserId == currentUserId && !l.IsDeleted),
-
-                    // Efficiently fetch top 3 Likes
-                    TopLikers = p.Likes
-                        .Where(l => !l.IsDeleted)
-                        .OrderByDescending(l => l.CreatedAt)
-                        .Take(3)
-                        .Select(l => new LikerResponseDto
+                        Id = p.Id,
+                        Title = p.Title,
+                        Description = p.Description,
+                        IsActive = p.IsActive,
+                        MediaUrl = p.MediaUrl,
+                        CreatedAt = p.CreatedAt,
+                        SportTypeId = p.SportTypeId,
+                        Author = new UserSummaryDto
                         {
-                            UserId = l.AppUserId,
-                            FullName = $"{l.AppUser.Name.FirstName} {l.AppUser.Name.SecondName}",
-                            ProfilePictureUrl = l.AppUser.ProfilePicture,
-                            CreatedAt = l.CreatedAt
-                        }).ToList(),
+                            UserId = p.AppUserId,
+                            FullName = $"{p.AppUser.Name.FirstName} {p.AppUser.Name.SecondName}",
+                            ProfilePictureUrl = p.AppUser.ProfilePicture
+                        },
+                        LikesCount = p.Likes.Count(l => !l.IsDeleted),
+                        CommentsCount = p.Comments.Count(c => !c.IsDeleted),
+                        IsLikedByCurrentUser = p.Likes.Any(l => l.AppUserId == currentUserId && !l.IsDeleted),
+                        TopLikers = p.Likes.Where(l => !l.IsDeleted).OrderByDescending(l => l.CreatedAt).Take(3)
+                            .Select(l => new LikerResponseDto
+                            {
+                                UserId = l.AppUserId,
+                                FullName = $"{l.AppUser.Name.FirstName} {l.AppUser.Name.SecondName}",
+                                ProfilePictureUrl = l.AppUser.ProfilePicture,
+                                CreatedAt = l.CreatedAt
+                            }).ToList(),
+                        TopComments = p.Comments.Where(c => !c.IsDeleted).OrderByDescending(c => c.CreatedAt).Take(3)
+                            .Select(c => new CommentResponseDto
+                            {
+                                CommentId = c.Id,
+                                Text = c.Text,
+                                CreatedAt = c.CreatedAt,
+                                UserId = c.AppUserId,
+                                FullName = $"{c.AppUser.Name.FirstName} {c.AppUser.Name.SecondName}",
+                                ProfilePictureUrl = c.AppUser.ProfilePicture
+                            }).ToList()
+                    })
+                    .ToListAsync();
 
-                    // Efficiently fetch top 3 Comments
-                    TopComments = p.Comments
-                        .Where(c => !c.IsDeleted)
-                        .OrderByDescending(c => c.CreatedAt)
-                        .Take(3)
-                        .Select(c => new CommentResponseDto
-                        {
-                            CommentId = c.Id,
-                            Text = c.Text,
-                            CreatedAt = c.CreatedAt,
-                            UserId = c.AppUserId,
-                            FullName = $"{c.AppUser.Name.FirstName} {c.AppUser.Name.SecondName}",
-                            ProfilePictureUrl = c.AppUser.ProfilePicture
-                        }).ToList()
-                })
-                .ToListAsync();
+                items = gorseItems.OrderBy(i => gorseIds.IndexOf(i.Id.ToString())).ToList();
+            }
+            else
+            {
+
+                items = await query
+               .OrderByDescending(p => p.CreatedAt)
+               .Skip((pageNumber - 1) * pageSize)
+               .Take(pageSize)
+               .Select(p => new PostResponseDto
+               {
+                   Id = p.Id,
+                   Title = p.Title,
+                   Description = p.Description,
+                   IsActive = p.IsActive,
+                   MediaUrl = p.MediaUrl,
+                   CreatedAt = p.CreatedAt,
+                   SportTypeId = p.SportTypeId,
+
+                   Author = new UserSummaryDto
+                   {
+                       UserId = p.AppUserId,
+                       FullName = $"{p.AppUser.Name.FirstName} {p.AppUser.Name.SecondName}",
+                       ProfilePictureUrl = p.AppUser.ProfilePicture
+                   },
+
+                   LikesCount = p.Likes.Count(l => !l.IsDeleted),
+                   CommentsCount = p.Comments.Count(c => !c.IsDeleted),
+                   IsLikedByCurrentUser = p.Likes.Any(l => l.AppUserId == currentUserId && !l.IsDeleted),
+
+                   // Efficiently fetch top 3 Likes
+                   TopLikers = p.Likes
+                       .Where(l => !l.IsDeleted)
+                       .OrderByDescending(l => l.CreatedAt)
+                       .Take(3)
+                       .Select(l => new LikerResponseDto
+                       {
+                           UserId = l.AppUserId,
+                           FullName = $"{l.AppUser.Name.FirstName} {l.AppUser.Name.SecondName}",
+                           ProfilePictureUrl = l.AppUser.ProfilePicture,
+                           CreatedAt = l.CreatedAt
+                       }).ToList(),
+
+                   // Efficiently fetch top 3 Comments
+                   TopComments = p.Comments
+                       .Where(c => !c.IsDeleted)
+                       .OrderByDescending(c => c.CreatedAt)
+                       .Take(3)
+                       .Select(c => new CommentResponseDto
+                       {
+                           CommentId = c.Id,
+                           Text = c.Text,
+                           CreatedAt = c.CreatedAt,
+                           UserId = c.AppUserId,
+                           FullName = $"{c.AppUser.Name.FirstName} {c.AppUser.Name.SecondName}",
+                           ProfilePictureUrl = c.AppUser.ProfilePicture
+                       }).ToList()
+               })
+               .ToListAsync();
+            }
 
             await _unitOfWork.CompleteAsync();
+
 
             return new PagedResultDto<PostResponseDto>
             {
@@ -294,8 +539,6 @@ namespace SportsInBLL.Services
                 PageSize = pageSize
             };
         }
-
-
         public async Task<AuthResponseDto> UpdatePostAsync(Guid postId, PostDetailsFormDto model, string userId)
         {
             var post = await _unitOfWork.GetRepository<Post>().GetByIdAsync(postId);
@@ -361,9 +604,18 @@ namespace SportsInBLL.Services
 
             var result = await _unitOfWork.CompleteAsync();
 
-            return result > 0
-                ? AuthResponseDto.Success("Post updated successfully.")
-                : AuthResponseDto.Failure("No changes were made or update failed.");
+            if (result > 0)
+            {
+                // 1. تحديث الـ Item (عملناها الخطوة اللي فاتت)
+                await _recommendationService.SyncItemAsync(postId.ToString(), new List<string> { "post" }, labelsList);
+
+
+                return AuthResponseDto.Success("Post updated successfully.");
+            }
+            else
+            {
+                return AuthResponseDto.Failure("No changes were made or update failed.");
+            }
         }
 
 
@@ -403,6 +655,10 @@ namespace SportsInBLL.Services
             });
 
             await _unitOfWork.CompleteAsync();
+
+            // 1. إخفاء الـ Item (عملناها الخطوة اللي فاتت)
+            await _recommendationService.SyncItemAsync(postId.ToString(), new List<string> { "post" }, new List<string>(), isHidden: true);
+
 
             return AuthResponseDto.Success("Post and all interactions were soft-deleted efficiently.");
         }
@@ -526,6 +782,25 @@ namespace SportsInBLL.Services
 
             await _unitOfWork.CompleteAsync();
 
+            if (action == ActivityAction.Like)
+            {
+                await _recommendationService.SendFeedbackAsync(
+                    feedbackType: "like",
+                    userId: userId,
+                    itemId: postId.ToString(),
+                    entityType: ActivityEntity.Post,
+                    actionType: ActivityAction.Like
+                );
+            }
+            else if (action == ActivityAction.Unlike)
+            {
+                await _recommendationService.DeleteFeedbackAsync(
+                    feedbackType: "like",
+                    userId: userId,
+                    itemId: postId.ToString(),
+                    entityType: ActivityEntity.Post
+                );
+            }
             return AuthResponseDto.Success(message);
         }
 
@@ -556,11 +831,26 @@ namespace SportsInBLL.Services
             await _unitOfWork.GetRepository<PostComment>().AddAsync(comment);
             await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
 
+
             var result = await _unitOfWork.CompleteAsync();
 
-            return result > 0
-                ? AuthResponseDto.Success("Comment added successfully.")
-                : AuthResponseDto.Failure("Failed to add comment.");
+            if (result > 0)
+            {
+                // ===== إضافة جورس: تسجيل تعليق (Comment Feedback) =====
+                await _recommendationService.SendFeedbackAsync(
+                    feedbackType: "comment",
+                    userId: userId,
+                    itemId: postId.ToString(), // 💡 لاحظي استخدمنا postId مش commentId
+                    entityType: ActivityEntity.Post,
+                    actionType: ActivityAction.Comment
+                );
+
+                return AuthResponseDto.Success("Comment added successfully.");
+            }
+            else
+            {
+                return AuthResponseDto.Failure("Failed to add comment.");
+            }
         }
 
 
@@ -588,7 +878,16 @@ namespace SportsInBLL.Services
 
             var result = await _unitOfWork.CompleteAsync();
 
-            return result > 0 ? AuthResponseDto.Success("Comment updated.") : AuthResponseDto.Failure("Update of comment failed.");
+
+            if (result > 0)
+            {
+
+                return AuthResponseDto.Success("Comment updated.");
+            }
+            else
+            {
+                return AuthResponseDto.Failure("Update of comment failed.");
+            }
         }
 
 
@@ -617,10 +916,24 @@ namespace SportsInBLL.Services
             });
 
             var result = await _unitOfWork.CompleteAsync();
+            if (result > 0)
+            {
+                var hasOtherComments = await _unitOfWork.GetRepository<PostComment>().GetQueryable()
+                .AnyAsync(c => c.PostId == comment.PostId && c.AppUserId == userId && !c.IsDeleted);
 
-            return result > 0
-                ? AuthResponseDto.Success("Comment deleted successfully.")
-                : AuthResponseDto.Failure("Delete operation failed.");
+                if (!hasOtherComments)
+                {
+                    await _recommendationService.DeleteFeedbackAsync(
+                        "comment", userId, comment.PostId.ToString(), ActivityEntity.Post);
+                }
+
+
+                return AuthResponseDto.Success("Comment deleted successfully.");
+            }
+            else
+            {
+                return AuthResponseDto.Failure("Delete operation failed.");
+            }
         }
 
 
@@ -647,9 +960,22 @@ namespace SportsInBLL.Services
 
             var result = await _unitOfWork.CompleteAsync();
 
-            return result > 0
-                ? AuthResponseDto.Success($"Post is now {(post.IsActive ? "Active" : "Inactive")}")
-                : AuthResponseDto.Failure("Failed to update post status.");
+            if (result > 0)
+            {
+                var labelsList = string.IsNullOrWhiteSpace(post.GorseLabels)
+               ? new List<string>()
+               : post.GorseLabels.Split(',').Select(l => l.Trim()).ToList();
+                // 1. إخفاء أو إظهار الـ Item (عملناها الخطوة اللي فاتت)
+                await _recommendationService.SyncItemAsync(postId.ToString(), new List<string> { "post" }, labelsList, isHidden: !post.IsActive);
+
+
+
+                return AuthResponseDto.Success($"Post is now {(post.IsActive ? "Active" : "Inactive")}");
+            }
+            else
+            {
+                return AuthResponseDto.Failure("Failed to update post status.");
+            }
         }
 
 

@@ -25,13 +25,14 @@ namespace SportsInBLL.Services
         private readonly IConfiguration _configuration;
         private readonly IEmailSender _emailSender;
         private readonly IMemoryCache _memoryCache;
-
+        private readonly IRecommendationService _recommendationService;
         public AuthService(
           UserManager<AppUser> userManager,
           RoleManager<IdentityRole> roleManager,
           ApplicationDBContext context,
       IConfiguration configuration,
-      IEmailSender emailSender, IMemoryCache memoryCache)
+      IEmailSender emailSender, IMemoryCache memoryCache,
+      IRecommendationService recommendationService)
         {
             _userManager = userManager;
             _roleManager = roleManager;
@@ -39,6 +40,7 @@ namespace SportsInBLL.Services
             _configuration = configuration;
             _emailSender = emailSender;
             _memoryCache = memoryCache;
+            _recommendationService = recommendationService;
         }
 
         // --- 1. فانكشن اللاعب ---
@@ -93,7 +95,11 @@ namespace SportsInBLL.Services
             await _userManager.AddToRoleAsync(user, SeedData.Roles.Player);
 
             await _context.SaveChangesAsync(); // الحفظ النهائي
-            return AuthResponseDto.FromIdentityResult(result, "Player registered successfully! Please login.");
+
+            _ = _recommendationService.SyncUserAsync(user.Id, playerProfile.GorseLabels);
+            _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, playerLabels);
+
+            return AuthResponseDto.FromIdentityResult(result, "Player registered successfully! Please login.");
         }
 
         // --- 2. فانكشن المدرب ---
@@ -143,6 +149,8 @@ namespace SportsInBLL.Services
             await _userManager.AddToRoleAsync(user, SeedData.Roles.Coach);
 
             await _context.SaveChangesAsync();
+            _ = _recommendationService.SyncUserAsync(user.Id, coachProfile.GorseLabels);
+            _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, coachLabels);
             return AuthResponseDto.FromIdentityResult(result, "Coach registered successfully! Please login.");
         }
 
@@ -191,6 +199,8 @@ namespace SportsInBLL.Services
             await _userManager.AddToRoleAsync(user, SeedData.Roles.Scout);
 
             await _context.SaveChangesAsync();
+            _ = _recommendationService.SyncUserAsync(user.Id, scoutProfile.GorseLabels);
+            _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, scoutLabels);
             return AuthResponseDto.FromIdentityResult(result, "Scout registered successfully! Please login.");
         }
 
@@ -258,6 +268,8 @@ namespace SportsInBLL.Services
             await _userManager.AddToRoleAsync(user, SeedData.Roles.Club);
 
             await _context.SaveChangesAsync();
+            _ = _recommendationService.SyncUserAsync(user.Id, clubProfile.GorseLabels);
+            _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, clubLabels);
             return AuthResponseDto.FromIdentityResult(result, "Club registered successfully! Please login.");
         }
 
@@ -303,6 +315,8 @@ namespace SportsInBLL.Services
             await _userManager.AddToRoleAsync(user, SeedData.Roles.Institute);
 
             await _context.SaveChangesAsync();
+            _ = _recommendationService.SyncUserAsync(user.Id, instituteProfile.GorseLabels);
+            _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, instituteLabels);
             return AuthResponseDto.FromIdentityResult(result, "Institute registered successfully! Please login.");
         }
 
@@ -331,6 +345,7 @@ namespace SportsInBLL.Services
             // مفيش بروفايل هنا
 
             await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+            _ = _recommendationService.SyncUserAsync(user.Id, "");
 
             // مش محتاجين SaveChanges هنا لأن CreateAsync و AddToRoleAsync بيعملوا Save
 
@@ -557,6 +572,7 @@ namespace SportsInBLL.Services
 
                 // ★★★ بنضيفه كـ يوزر "Other"
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+                _ = _recommendationService.SyncUserAsync(user.Id, "");
             }
 
             // --- سيناريو 2: يوزر موجود أو يوزر جديد (الاتنين واحد) ---
