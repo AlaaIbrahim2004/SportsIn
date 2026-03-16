@@ -27,7 +27,7 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> CreateAdAsync(AdFormDto dto, string userId)
         {
-            if (dto.EndDate < dto.StartDate)
+            if (dto.EndDate <= dto.StartDate)
             {
                 return AuthResponseDto.Failure("End date must be strictly after the start date.");
             }
@@ -112,7 +112,7 @@ namespace SportsInBLL.Services
             if (ad == null || ad.IsDeleted)
                 return AuthResponseDto.Failure("Unauthorized or Ad not found.");
 
-            if (dto.EndDate < dto.StartDate)
+            if (dto.EndDate <= dto.StartDate)
             {
                 return AuthResponseDto.Failure("End date must be strictly after the start date.");
             }
@@ -321,7 +321,7 @@ namespace SportsInBLL.Services
         }).FirstOrDefaultAsync();
 
             var query = _unitOfWork.GetRepository<Advertisement>().GetQueryable()
-                .Where(a => a.IsActive && a.IsPaid && a.EndDate > DateTime.UtcNow);
+                .Where(a => a.IsActive && a.IsPaid && a.StartDate <= DateTime.UtcNow && a.EndDate > DateTime.UtcNow);
 
             // SportIds
             if (userProfile?.SportIds.Any() == true)

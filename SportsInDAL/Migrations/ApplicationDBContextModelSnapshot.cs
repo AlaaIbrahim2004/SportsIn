@@ -469,7 +469,7 @@ namespace SportsInDAL.Migrations
 
                     b.ToTable("Advertisements", t =>
                         {
-                            t.HasCheckConstraint("CK_Ad_Dates_Valid", "[EndDate] >= [StartDate]");
+                            t.HasCheckConstraint("CK_Ad_Dates_Valid", "[EndDate] > [StartDate]");
 
                             t.HasCheckConstraint("CK_Ad_Price_NonNegative", "[Price] >= 0");
                         });
