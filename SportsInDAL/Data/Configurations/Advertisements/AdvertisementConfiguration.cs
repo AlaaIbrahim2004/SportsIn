@@ -36,7 +36,7 @@ namespace SportsInDAL.Data.Configurations.Advertisements
             builder.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Ad_Price_NonNegative", "[Price] >= 0");
-                t.HasCheckConstraint("CK_Ad_Dates_Valid", "[EndDate] >= [StartDate]");
+                t.HasCheckConstraint("CK_Ad_Dates_Valid", "[EndDate] > [StartDate]");
             });
         }
     }
