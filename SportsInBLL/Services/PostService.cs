@@ -785,7 +785,7 @@ namespace SportsInBLL.Services
             if (action == ActivityAction.Like)
             {
                 await _recommendationService.SendFeedbackAsync(
-                    feedbackType: "like",
+                    feedbackType: "Like",
                     userId: userId,
                     itemId: postId.ToString(),
                     entityType: ActivityEntity.Post,
@@ -795,7 +795,7 @@ namespace SportsInBLL.Services
             else if (action == ActivityAction.Unlike)
             {
                 await _recommendationService.DeleteFeedbackAsync(
-                    feedbackType: "like",
+                    feedbackType: "Like",
                     userId: userId,
                     itemId: postId.ToString(),
                     entityType: ActivityEntity.Post
@@ -838,7 +838,7 @@ namespace SportsInBLL.Services
             {
                 // ===== إضافة جورس: تسجيل تعليق (Comment Feedback) =====
                 await _recommendationService.SendFeedbackAsync(
-                    feedbackType: "comment",
+                    feedbackType: "Comment",
                     userId: userId,
                     itemId: postId.ToString(), // 💡 لاحظي استخدمنا postId مش commentId
                     entityType: ActivityEntity.Post,
@@ -924,7 +924,7 @@ namespace SportsInBLL.Services
                 if (!hasOtherComments)
                 {
                     await _recommendationService.DeleteFeedbackAsync(
-                        "comment", userId, comment.PostId.ToString(), ActivityEntity.Post);
+                        "Comment", userId, comment.PostId.ToString(), ActivityEntity.Post);
                 }
 
 
