@@ -124,10 +124,17 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        //policy.AllowAnyOrigin()
+        //      .AllowAnyMethod()
+        //      .AllowAnyHeader();
+
+        policy.SetIsOriginAllowed(_ => true) // دي البديل الشرعي لـ AllowAnyOrigin
+             .AllowAnyMethod()
+             .AllowAnyHeader()
+             .AllowCredentials();
     });
+
+        // السطر ده إجباري عشان SignalR يشتغل
 });
 
 //
@@ -175,6 +182,7 @@ builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IAdvertisementService, AdvertisementService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 
 
 #region Chatbot
@@ -210,6 +218,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.MapHub<ChatHub>("/chatHub");
+app.MapHub<NotificationHub>("/notificationHub");
 
 // Create database
 using (var scope = app.Services.CreateScope())

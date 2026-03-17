@@ -2,6 +2,7 @@
 using SportsInBLL.DTOs.Profile_DTOs;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
+using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Profile;
 using SportsInDAL.Repositories;
 using SportsInDAL.Repositories.Interfaces;
@@ -17,23 +18,25 @@ namespace SportsInBLL.Services
     public class SocialService : ISocialService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly INotificationService _notificationService;
 
-        public SocialService(IUnitOfWork unitOfWork)
+        public SocialService(IUnitOfWork unitOfWork, INotificationService notificationService)
         {
             _unitOfWork = unitOfWork;
+            _notificationService = notificationService;
         }
 
-        public async Task<PagedResultDto<UserConnectionDto>> GetAllConnectionsRequestsAsync(string userId,int pageNumber,int pageSize)
+        public async Task<PagedResultDto<UserConnectionDto>> GetAllConnectionsRequestsAsync(string userId, int pageNumber, int pageSize)
         {
-           var pendingRequests = await _unitOfWork.GetRepository<UserConnection>().GetQueryable()
-                .Where(c => c.ReceiverId == userId && c.Status == "Pending")
-                .Select(c => new UserConnectionDto
-                {
-                    Id = c.SenderId,
-                    FullName = c.Sender.Name.FirstName + " " + c.Sender.Name.SecondName,
-                    ProfilePictureUrl = c.Sender.ProfilePicture
-                })
-                .ToListAsync();
+            var pendingRequests = await _unitOfWork.GetRepository<UserConnection>().GetQueryable()
+                 .Where(c => c.ReceiverId == userId && c.Status == "Pending")
+                 .Select(c => new UserConnectionDto
+                 {
+                     Id = c.SenderId,
+                     FullName = c.Sender.Name.FirstName + " " + c.Sender.Name.SecondName,
+                     ProfilePictureUrl = c.Sender.ProfilePicture
+                 })
+                 .ToListAsync();
             return new PagedResultDto<UserConnectionDto>
             {
                 Items = pendingRequests,
@@ -74,7 +77,22 @@ namespace SportsInBLL.Services
                 };
 
                 await _unitOfWork.GetRepository<UserFollower>().AddAsync(newFollow);
-                return await _unitOfWork.CompleteAsync() > 0;
+
+                var saved = await _unitOfWork.CompleteAsync() > 0;
+
+                //Send notification after successful follow
+                if (saved)
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { targetId }, // Sends to the user being followed
+                        senderId: observerId,                       // Sender is the user who clicked follow
+                        title: "New Follower",
+                        body: "Someone just started following you.",
+                        type: NotificationType.Follow,
+                        relatedEntityId: observerId                 // Sender's ID so the mobile app can navigate to their profile
+                    );
+                }
+                return true;
             }
             catch (Exception)
             {
@@ -112,7 +130,22 @@ namespace SportsInBLL.Services
                 };
 
                 await _unitOfWork.GetRepository<UserConnection>().AddAsync(request);
-                return await _unitOfWork.CompleteAsync() > 0;
+
+                var saved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (saved)
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { receiverId }, // Sends to the receiver
+                        senderId: senderId,                           // Sender
+                        title: "New Connection Request",
+                        body: "You have a new connection request pending.",
+                        type: NotificationType.ConnectionRequest,
+                        relatedEntityId: senderId
+                    );
+                }
+
+                return saved;
             }
             catch (Exception)
             {
@@ -147,7 +180,21 @@ namespace SportsInBLL.Services
                     return false;
                 }
 
-                return await _unitOfWork.CompleteAsync() > 0;
+                var saved = await _unitOfWork.CompleteAsync() > 0;
+                // Send notification ONLY if the request is accepted
+                if (saved && status == "Accepted")
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { senderId }, // The notification goes back to the original sender
+                        senderId: userId,                           // The user who accepted is the sender of this notification
+                        title: "Request Accepted",
+                        body: "Your connection request was accepted. You are now connected!",
+                        type: NotificationType.ConnectionAccepted,
+                        relatedEntityId: userId
+                    );
+                }
+
+                return saved;
             }
             catch (Exception)
             {

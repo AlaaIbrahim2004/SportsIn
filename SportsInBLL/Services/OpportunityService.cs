@@ -2,8 +2,11 @@
 using SportsInBLL.DTOs.OpportunityDtos;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
+using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Opportunities;
+using SportsInDAL.Data.Entities.Profile;
 using SportsInDAL.Repositories;
+using System.Runtime.Intrinsics.Arm;
 
 namespace SportsInBLL.Services
 {
@@ -14,11 +17,14 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICloudinaryService _cloudinaryService;
+        private readonly INotificationService _notificationService;
         public OpportunityService(IUnitOfWork unitOfWork
-            ,ICloudinaryService cloudinaryService)
+            ,ICloudinaryService cloudinaryService,
+            INotificationService notificationService)
         {
             _unitOfWork = unitOfWork;
             _cloudinaryService = cloudinaryService;
+            _notificationService = notificationService;
         }
 
         /// <summary>
@@ -164,7 +170,20 @@ namespace SportsInBLL.Services
                 await _unitOfWork.GetRepository<OpportunityApplication>().AddAsync(application);
 
                 // CompleteAsync will hit the database
-                return await _unitOfWork.CompleteAsync() > 0;
+               var saved = await _unitOfWork.CompleteAsync() > 0;
+                if (saved)
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { opportunity.PublisherId }, // The Club/Publisher
+                        senderId: userId,                                          // The Player/Applicant
+                        title: "New Application",
+                        body: $"Someone applied for your opportunity: {opportunity.Title}",
+                        type: NotificationType.OpportunityApplied,
+                        relatedEntityId: opportunityId.ToString()
+                    );
+                }
+
+                return saved;
             }
             catch (Exception ex)
             {
@@ -256,7 +275,25 @@ namespace SportsInBLL.Services
                 application.Status = matchedStatus;
                 _unitOfWork.GetRepository<OpportunityApplication>().Update(application);
 
-                return await _unitOfWork.CompleteAsync() > 0;
+                var saved = await _unitOfWork.CompleteAsync() > 0;
+                if (saved && (matchedStatus == "Accepted" || matchedStatus == "Rejected"))
+                {
+                    var notifType = matchedStatus == "Accepted" ? NotificationType.OpportunityAccepted : NotificationType.OpportunityRejected;
+                    var notifBody = matchedStatus == "Accepted"
+                        ? $"Your application for '{application.Opportunity.Title}' was Accepted!"
+                        : $"Your application for '{application.Opportunity.Title}' was Rejected.";
+
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { application.ApplicantId }, // Sends to the Player
+                        senderId: currentUserId,                                   // Sends from the Club
+                        title: $"Application {matchedStatus}",
+                        body: notifBody,
+                        type: notifType,
+                        relatedEntityId: application.OpportunityId.ToString()
+                    );
+                }
+
+                return saved;
             }
             catch (Exception)
             {
@@ -366,7 +403,27 @@ namespace SportsInBLL.Services
                 };
 
                 await _unitOfWork.GetRepository<Opportunity>().AddAsync(opportunity);
-                return await _unitOfWork.CompleteAsync() > 0;
+                var saved = await _unitOfWork.CompleteAsync() > 0;
+                if (saved)
+                {
+                    var followerIds = await _unitOfWork.GetRepository<UserFollower>().GetQueryable()
+                        .Where(f => f.TargetId == currentUserId)
+                        .Select(f => f.ObserverId)
+                        .ToListAsync();
+
+                    if (followerIds.Any())
+                    {
+                        await _notificationService.SendNotificationAsync(
+                            receiverIds: followerIds,
+                            senderId: currentUserId,
+                            title: "New Opportunity Alert",
+                            body: $"Published a new opportunity: {opportunity.Title}",
+                            type: NotificationType.OpportunityNew,
+                            relatedEntityId: opportunity.Id.ToString()
+                        );
+                    }
+                }
+                return saved;
             }
             catch
             {
