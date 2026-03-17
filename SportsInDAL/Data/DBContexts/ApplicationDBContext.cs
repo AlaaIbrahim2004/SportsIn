@@ -7,6 +7,7 @@ using SportsInDAL.Data.Entities.Advertisements;
 using SportsInDAL.Data.Entities.Chat;
 using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
+using SportsInDAL.Data.Entities.Notifications;
 using SportsInDAL.Data.Entities.Opportunities;
 using SportsInDAL.Data.Entities.Payments;
 using SportsInDAL.Data.Entities.Posts;
@@ -73,6 +74,9 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<AdLike> AdLikes { get; set; }
         public DbSet<AdComment> AdComments { get; set; }
         public DbSet<UserAdProgress> UserAdProgresses { get; set; }
+
+        //Notifiction
+        public DbSet<Notification> Notifications { get; set; }
 
 
 

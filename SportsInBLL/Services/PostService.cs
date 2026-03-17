@@ -6,6 +6,7 @@ using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Posts;
 using SportsInDAL.Repositories;
 
@@ -16,11 +17,13 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICloudinaryService _cloudinary;
+        private readonly INotificationService _notificationService;
 
-        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary)
+        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary,INotificationService notificationService)
         {
             _unitOfWork = unitOfWork;
             _cloudinary = cloudinary;
+            _notificationService = notificationService;
         }
 
         public async Task<AuthResponseDto> CreatePostAsync(PostDetailsFormDto model, string userId)
@@ -452,6 +455,14 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> ToggleLikeAsync(Guid postId, string userId)
         {
+            // Post used in notification
+            var post = await _unitOfWork.GetRepository<Post>().GetQueryable()
+               .AsNoTracking()
+               .FirstOrDefaultAsync(p => p.Id == postId);
+            if (post == null)
+                return AuthResponseDto.Failure("Post not found.");
+
+
             var existingLike = await _unitOfWork.GetRepository<PostLike>().GetQueryable()
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(l => l.PostId == postId && l.AppUserId == userId); // My likes
@@ -514,7 +525,19 @@ namespace SportsInBLL.Services
                 Timestamp = now
             });
 
-            await _unitOfWork.CompleteAsync();
+            var result = await _unitOfWork.CompleteAsync();
+
+            if (result > 0 && action == ActivityAction.Like && post.AppUserId != userId)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { post.AppUserId }, 
+                    senderId: userId,                                
+                    title: "New Like",
+                    body: "Someone liked your post.",
+                    type: NotificationType.PostLike,
+                    relatedEntityId: postId.ToString() 
+                );
+            }
 
             return AuthResponseDto.Success(message);
         }
@@ -523,6 +546,13 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> AddCommentAsync(Guid postId, string userId, string text)
         {
+            // Post used in notification
+            var post = await _unitOfWork.GetRepository<Post>().GetQueryable()
+               .AsNoTracking()
+               .FirstOrDefaultAsync(p => p.Id == postId);
+
+            if (post == null)
+                return AuthResponseDto.Failure("Post not found.");
             var commentId = Guid.NewGuid();
 
             var comment = new PostComment
@@ -547,6 +577,17 @@ namespace SportsInBLL.Services
             await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
 
             var result = await _unitOfWork.CompleteAsync();
+            if (result > 0 && post.AppUserId != userId)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { post.AppUserId },
+                    senderId: userId,
+                    title: "New Comment",
+                    body: "Someone commented on your post.",
+                    type: NotificationType.PostComment,
+                    relatedEntityId: postId.ToString()
+                );
+            }
 
             return result > 0
                 ? AuthResponseDto.Success("Comment added successfully.")

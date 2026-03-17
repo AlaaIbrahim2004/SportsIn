@@ -9,6 +9,7 @@ using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Advertisements;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Enums.Advertisements;
+using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Payments;
 using SportsInDAL.Repositories;
 
@@ -18,11 +19,13 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICloudinaryService _cloudinary;
+        private readonly INotificationService _notificationService;
 
-        public AdvertisementService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary)
+        public AdvertisementService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary,INotificationService notificationService)
         {
             _unitOfWork = unitOfWork;
             _cloudinary = cloudinary;
+            _notificationService = notificationService;
         }
 
         public async Task<AuthResponseDto> CreateAdAsync(AdFormDto dto, string userId)
@@ -537,6 +540,13 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> ToggleLikeAsync(Guid adId, string userId)
         {
+            // Fetch the ad to ensure it exists and to get the author for notification
+            var ad = await _unitOfWork.GetRepository<Advertisement>().GetQueryable()
+               .AsNoTracking()
+               .FirstOrDefaultAsync(a => a.Id == adId);
+
+            if (ad == null) return AuthResponseDto.Failure("Advertisement not found.");
+
             var existingLike = await _unitOfWork.GetRepository<AdLike>().GetQueryable()
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(l => l.AdvertisementId == adId && l.AppUserId == userId);
@@ -573,12 +583,32 @@ namespace SportsInBLL.Services
                 EntityId = adId.ToString()
             });
 
-            await _unitOfWork.CompleteAsync();
+            var result = await _unitOfWork.CompleteAsync();
+
+            if (result > 0 && action == ActivityAction.Like && ad.AppUserId != userId)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { ad.AppUserId },  
+                    senderId: userId,                                
+                    title: "New Ad Like",
+                    body: "Someone liked your advertisement.",
+                    type: NotificationType.AdLike,               
+                    relatedEntityId: adId.ToString()                    
+                );
+            }
+
             return AuthResponseDto.Success(message);
         }
 
         public async Task<AuthResponseDto> AddCommentAsync(Guid adId, string userId, string text)
         {
+            // Fetch the ad to ensure it exists and to get the author for notification
+            var ad = await _unitOfWork.GetRepository<Advertisement>().GetQueryable()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == adId);
+
+            if (ad == null) return AuthResponseDto.Failure("Advertisement not found.");
+
             var comment = new AdComment { AdvertisementId = adId, AppUserId = userId, Text = text };
             await _unitOfWork.GetRepository<AdComment>().AddAsync(comment);
 
@@ -592,7 +622,19 @@ namespace SportsInBLL.Services
                 AdditionalInfo = text
             });
 
-            await _unitOfWork.CompleteAsync();
+            var result= await _unitOfWork.CompleteAsync();
+
+            if (result > 0 && ad.AppUserId != userId)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { ad.AppUserId }, 
+                    senderId: userId,                               
+                    title: "New Ad Comment",
+                    body: "Someone commented on your advertisement.",
+                    type: NotificationType.AdComment,               
+                    relatedEntityId: adId.ToString()
+                );
+            }
             return AuthResponseDto.Success("Comment added.");
         }
 
