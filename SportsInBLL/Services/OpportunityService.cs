@@ -15,25 +15,106 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICloudinaryService _cloudinaryService;
+        private readonly IRecommendationService _recommendationService;
         public OpportunityService(IUnitOfWork unitOfWork
-            , ICloudinaryService cloudinaryService)
+            , ICloudinaryService cloudinaryService,
+             IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _cloudinaryService = cloudinaryService;
+            _recommendationService = recommendationService;
         }
 
         /// <summary>
         /// Gets a paginated list of opportunities for the main feed.
         /// Returning OpportunityReadDto (Lightweight version).
         /// </summary>
+        ///  
+
+        //public async Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize, string userId)
+        //{
+        //    try
+        //    {
+        //        var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+        //            .AsNoTracking()
+        //            //.Include(o => o.Publisher)
+        //            .Where(o => o.IsActive && o.EndDate > DateTime.UtcNow);
+
+        //        // Search by Title
+        //        if (!string.IsNullOrWhiteSpace(searchTerm))
+        //        {
+        //            searchTerm = searchTerm.Trim().ToLower();
+        //            query = query.Where(o => o.Title.ToLower().Contains(searchTerm));
+        //        }
+
+        //        // Filter by Sport if provided
+        //        if (sportTypeId.HasValue && sportTypeId > 0)
+        //        {
+        //            query = query.Where(o => o.SportTypeId == sportTypeId);
+        //        }
+
+        //        var totalCount = await query.CountAsync();
+
+        //        var items = await query
+        //            .OrderByDescending(o => o.CreatedAt)
+        //            .Skip((pageNumber - 1) * pageSize)
+        //            .Take(pageSize)
+        //            .Select(o => new OpportunityReadDto
+        //            {
+        //                Id = o.Id,
+        //                Title = o.Title,
+        //                MediaUrl = o.MediaUrl,
+        //                PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+        //                CreatedAt = o.CreatedAt,
+        //                // Flag to help mobile UI decide which buttons to show
+        //                IsOwner = userId != null && o.PublisherId == userId
+        //            })
+        //            .ToListAsync();
+
+        //        return new PagedResultDto<OpportunityReadDto>
+        //        {
+        //            Items = items,
+        //            TotalCount = totalCount,
+        //            PageNumber = pageNumber,
+        //            PageSize = pageSize
+        //        };
+        //    }
+        //    catch (Exception)
+        //    {
+        //        return new PagedResultDto<OpportunityReadDto> { PageNumber = pageNumber, PageSize = pageSize };
+        //    }
+        //}
+
+
         public async Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize, string userId)
         {
             try
             {
+                // 1. التشييك الأول: هل اليوزر بيتصفح عادي ولا بيبحث؟
+                bool isBrowsingFeed = string.IsNullOrWhiteSpace(searchTerm) && (!sportTypeId.HasValue || sportTypeId <= 0);
+
+                List<string> gorseIds = new List<string>();
+                int offset = (pageNumber - 1) * pageSize;
+
+                // 2. لو بيتصفح عادي، نحاول نجيب من جورس
+                if (isBrowsingFeed)
+                {
+                    if (!string.IsNullOrEmpty(userId))
+                    {
+                        // ترشيحات مخصصة
+                        gorseIds = await _recommendationService.GetRecommendationsAsync(userId, "opp", pageSize, offset);
+                    }
+
+                    // 💡 التعديل هنا: لو مفيش UserId (زائر) أو جورس مرجعش ترشيحات مخصصة (يوزر جديد)
+                    if (gorseIds == null || !gorseIds.Any())
+                    {
+                        gorseIds = await _recommendationService.GetPopularAsync("opp", pageSize, offset);
+                    }
+                }
                 var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
-                    .AsNoTracking()
-                    //.Include(o => o.Publisher)
-                    .Where(o => o.IsActive && o.EndDate > DateTime.UtcNow);
+                .AsNoTracking()
+                //.Include(o => o.Publisher)
+                .Where(o => o.IsActive && o.EndDate > DateTime.UtcNow);
 
                 // Search by Title
                 if (!string.IsNullOrWhiteSpace(searchTerm))
@@ -49,22 +130,49 @@ namespace SportsInBLL.Services
                 }
 
                 var totalCount = await query.CountAsync();
+                List<OpportunityReadDto> items;
+                if (gorseIds != null && gorseIds.Any())
+                {
+                    var recommendedGuids = gorseIds
+                    .Select(id => id.Replace("opp_", ""))
+                    .Where(id => Guid.TryParse(id, out _))
+                    .Select(Guid.Parse)
+                    .ToList();
 
-                var items = await query
-                    .OrderByDescending(o => o.CreatedAt)
-                    .Skip((pageNumber - 1) * pageSize)
-                    .Take(pageSize)
-                    .Select(o => new OpportunityReadDto
-                    {
-                        Id = o.Id,
-                        Title = o.Title,
-                        MediaUrl = o.MediaUrl,
-                        PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
-                        CreatedAt = o.CreatedAt,
-                        // Flag to help mobile UI decide which buttons to show
-                        IsOwner = userId != null && o.PublisherId == userId
-                    })
-                    .ToListAsync();
+                    var dbItems = await query
+                        .Where(o => recommendedGuids.Contains(o.Id))
+                        .Select(o => new OpportunityReadDto
+                        {
+                            Id = o.Id,
+                            Title = o.Title,
+                            MediaUrl = o.MediaUrl,
+                            PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                            CreatedAt = o.CreatedAt,
+                            IsOwner = userId != null && o.PublisherId == userId
+                        })
+                        .ToListAsync();
+
+                    items = dbItems.OrderBy(o => recommendedGuids.IndexOf(o.Id)).ToList();
+                }
+                else
+                {
+
+                    items = await query
+                     .OrderByDescending(o => o.CreatedAt)
+                     .Skip((pageNumber - 1) * pageSize)
+                     .Take(pageSize)
+                     .Select(o => new OpportunityReadDto
+                     {
+                         Id = o.Id,
+                         Title = o.Title,
+                         MediaUrl = o.MediaUrl,
+                         PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                         CreatedAt = o.CreatedAt,
+                         // Flag to help mobile UI decide which buttons to show
+                         IsOwner = userId != null && o.PublisherId == userId
+                     })
+                     .ToListAsync();
+                }
 
                 return new PagedResultDto<OpportunityReadDto>
                 {
@@ -76,7 +184,12 @@ namespace SportsInBLL.Services
             }
             catch (Exception)
             {
-                return new PagedResultDto<OpportunityReadDto> { PageNumber = pageNumber, PageSize = pageSize };
+                return new PagedResultDto<OpportunityReadDto>
+                {
+                    PageNumber = pageNumber,
+                    Items = new List<OpportunityReadDto>(),
+                    PageSize = pageSize
+                };
             }
         }
 
@@ -95,7 +208,22 @@ namespace SportsInBLL.Services
                 if (!opportunity.IsActive && opportunity.EndDate < DateTime.UtcNow) return false;
 
                 _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
-                return await _unitOfWork.CompleteAsync() > 0;
+
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+                    var labels = opportunity.GorseLabels?.Split(',').ToList() ?? new List<string>();
+
+                    await _recommendationService.SyncItemAsync(
+                        itemId: opportunity.Id.ToString(),
+                        categories: new List<string> { "opp" },
+                        labels: labels,
+                        isHidden: !opportunity.IsActive
+                    );
+                }
+
+                return isSaved;
             }
             catch { return false; }
         }
@@ -171,7 +299,20 @@ namespace SportsInBLL.Services
                 await _unitOfWork.GetRepository<OpportunityApplication>().AddAsync(application);
                 await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
 
-                return await _unitOfWork.CompleteAsync() > 0;
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+                    await _recommendationService.SendFeedbackAsync(
+                        feedbackType: "Apply",
+                        userId: userId,
+                        itemId: opportunityId.ToString(),
+                        entityType: ActivityEntity.Opportunity,
+                        actionType: ActivityAction.Apply
+                    );
+                }
+
+                return isSaved;
             }
             catch (Exception)
             {
@@ -342,7 +483,18 @@ namespace SportsInBLL.Services
                 _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
                 await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
 
-                return await _unitOfWork.CompleteAsync() > 0;
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+                    await _recommendationService.SyncItemAsync(
+                        itemId: opportunity.Id.ToString(),
+                        categories: new List<string> { "opp" },
+                        labels: labelsList
+                    );
+                }
+
+                return isSaved;
             }
             catch
             {
@@ -426,7 +578,18 @@ namespace SportsInBLL.Services
                 await _unitOfWork.GetRepository<Opportunity>().AddAsync(opportunity);
                 await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
 
-                return await _unitOfWork.CompleteAsync() > 0;
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+                    await _recommendationService.SyncItemAsync(
+                        itemId: opportunity.Id.ToString(),
+                        categories: new List<string> { "opp" },
+                        labels: labelsList
+                    );
+                }
+
+                return isSaved;
             }
             catch
             {
@@ -461,7 +624,22 @@ namespace SportsInBLL.Services
                 _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
 
                 // 4. Save all changes in a single database transaction
-                return await _unitOfWork.CompleteAsync() > 0;
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+
+                    var labels = opportunity.GorseLabels?.Split(',').ToList() ?? new List<string>();
+
+                    await _recommendationService.SyncItemAsync(
+                        itemId: opportunity.Id.ToString(),
+                        categories: new List<string> { "opp" },
+                        labels: labels,
+                        isHidden: true
+                    );
+                }
+
+                return isSaved;
             }
             catch (Exception)
             {

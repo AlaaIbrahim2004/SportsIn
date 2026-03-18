@@ -4,9 +4,9 @@ namespace SportsInBLL.Interfaces
 {
     public interface IRecommendationService
     {
-        Task<List<string>> GetRecommendationsAsync(string userId, string category, int count = 10);
+        Task<List<string>> GetRecommendationsAsync(string userId, string category, int count = 10, int offset = 0);
         Task<List<string>> GetLatestAsync(string category, int count = 10);
-        Task<List<string>> GetPopularAsync(string category, int count = 10);
+        Task<List<string>> GetPopularAsync(string category, int count = 10, int offset = 0);
 
 
         Task SyncUserAsync(string userId, string? gorseLabels);

@@ -96,7 +96,7 @@ namespace SportsInBLL.Services
                     {
                         FeedbackType = feedbackType,
                         UserId = $"user_{userId}",
-                        ItemId = $"{entityType.ToString().ToLower()}_{itemId}",
+                        ItemId = (entityType == ActivityEntity.Opportunity)?$"opp_{itemId}": $"{entityType.ToString().ToLower()}_{itemId}",
                         Timestamp = DateTime.UtcNow.ToString("o") // تنسيق الوقت الدولي
                     }
                 };
@@ -131,12 +131,12 @@ namespace SportsInBLL.Services
         // 2. DATA RETRIEVAL (جلب الترشيحات والداتا)
         // ==========================================
 
-        public async Task<List<string>> GetRecommendationsAsync(string userId, string category, int count = 10)
+        public async Task<List<string>> GetRecommendationsAsync(string userId, string category, int count = 10, int offset = 0)
         {
             try
             {
                 // غيري السطر ده
-                var response = await _httpClient.GetAsync($"/api/recommend/user_{userId}?category={category}&n={count}");
+                var response = await _httpClient.GetAsync($"/api/recommend/user_{userId}?category={category}&n={count}&offset={offset}");
                 if (response.IsSuccessStatusCode)
                 {
                     var results = await response.Content.ReadFromJsonAsync<List<string>>();
@@ -171,12 +171,11 @@ namespace SportsInBLL.Services
             return new List<string>();
         }
 
-        public async Task<List<string>> GetPopularAsync(string category, int count = 10)
+        public async Task<List<string>> GetPopularAsync(string category, int count = 10, int offset = 0)
         {
             try
             {
-                var response = await _httpClient.GetAsync($"/api/popular/{category}?n={count}");
-
+                var response = await _httpClient.GetAsync($"/api/popular/{category}?n={count}&offset={offset}");
                 if (response.IsSuccessStatusCode)
                 {
                     var popularItems = await response.Content.ReadFromJsonAsync<List<GorseItemResponse>>();

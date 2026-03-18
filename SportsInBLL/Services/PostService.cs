@@ -340,24 +340,23 @@ namespace SportsInBLL.Services
                   !fetchOnlyInactive;
 
             List<string> gorseIds = new List<string>();
-
+            int currentOffset = (pageNumber - 1) * pageSize;
             if (isMainFeed)
             {
                 if (!string.IsNullOrWhiteSpace(currentUserId))
                 {
 
-                    gorseIds = await _recommendationService.GetRecommendationsAsync(currentUserId, "post", pageSize);
-
+                    gorseIds = await _recommendationService.GetRecommendationsAsync(currentUserId, "post", pageSize, currentOffset);
                     // 2. لو مفيش ترشيحات (يوزر جديد)، نجيب البوستات الأكثر شعبية
                     if (gorseIds == null || !gorseIds.Any())
                     {
-                        gorseIds = await _recommendationService.GetPopularAsync("", pageSize);
+                        gorseIds = await _recommendationService.GetPopularAsync("", pageSize, currentOffset);
                     }
                 }
                 else
                 {
                     // 3. زائر (Guest): نجيب البوستات الأكثر شعبية مباشرة
-                    gorseIds = await _recommendationService.GetPopularAsync("", pageSize);
+                    gorseIds = await _recommendationService.GetPopularAsync("", pageSize, currentOffset);
                 }
             }
             var query = _unitOfWork.GetRepository<Post>().GetQueryable()
