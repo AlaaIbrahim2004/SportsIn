@@ -136,9 +136,17 @@ namespace SportsInBLL.Services
 
             if (user == null) return null;
 
-            string userEmail = user.UserName ?? "customer@sportsin.com";
-            string fName = user.Name?.FirstName ?? "SportsIn";
-            string lName = user.Name?.SecondName ?? "User";
+            string userEmail = !string.IsNullOrWhiteSpace(user.Email)
+                   ? user.Email  //UserName
+                   : "customer@sportsin.com";
+
+            string fName = !string.IsNullOrWhiteSpace(user.Name?.FirstName)
+                           ? user.Name.FirstName
+                           : "SportsIn";
+
+            string lName = !string.IsNullOrWhiteSpace(user.Name?.SecondName)
+                           ? user.Name.SecondName
+                           : "User";
 
             var paymentKey = await _paymobService.GetPaymentKeyAsync(token, orderId.Value, amount.Value, integrationId,
                 userEmail, fName, lName);
