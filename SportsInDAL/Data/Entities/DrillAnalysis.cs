@@ -1,4 +1,6 @@
-﻿namespace SportsInDAL.Data.Entities
+﻿using System.ComponentModel.DataAnnotations.Schema;
+
+namespace SportsInDAL.Data.Entities
 {
     public class DrillAnalysis
     {
@@ -14,5 +16,12 @@
 
         public string AnalyzedVideoUrl { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        #region Video Analysis
+        public string UserId { get; set; }
+
+        [ForeignKey("UserId")]
+        public AppUser User { get; set; }
+        #endregion
     }
 }

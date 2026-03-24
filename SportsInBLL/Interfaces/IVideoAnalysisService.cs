@@ -4,6 +4,7 @@ namespace SportsInBLL.Interfaces
 {
     public interface IVideoAnalysisService
     {
-        Task<DrillAnalysis> AnalyzeAndSaveAsync(string videoUrl, double keeperHeight);
+        Task<DrillAnalysis> AnalyzeAndSaveAsync(string videoUrl, double keeperHeight, string userId);
+        Task<PlayerDrillAnalysis> AnalyzePlayerAndSaveAsync(string videoUrl, string userId);
     }
 }

@@ -76,6 +76,7 @@ namespace SportsInDAL.Data.DBContexts
         #region Video Analsis
 
         public DbSet<DrillAnalysis> DrillAnalysis { get; set; }
+        public DbSet<PlayerDrillAnalysis> PlayerDrillAnalyses { get; set; }
         #endregion
         /*
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

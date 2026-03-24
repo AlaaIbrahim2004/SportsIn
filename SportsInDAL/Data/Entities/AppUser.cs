@@ -47,5 +47,12 @@ namespace SportsInDAL.Data.Entities
         public virtual ICollection<ChatSession> AiChatSessions { get; set; } = new HashSet<ChatSession>();
 
         #endregion
+
+        #region Video Analysis
+
+        public ICollection<PlayerDrillAnalysis> PlayerAnalyses { get; set; } = new List<PlayerDrillAnalysis>();
+
+        public ICollection<DrillAnalysis> GoalkeeperAnalyses { get; set; } = new List<DrillAnalysis>();
+        #endregion
     }
 }

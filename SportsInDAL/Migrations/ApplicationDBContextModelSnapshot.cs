@@ -842,7 +842,13 @@ namespace SportsInDAL.Migrations
                     b.Property<double>("ReactionTimeSec")
                         .HasColumnType("float");
 
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("DrillAnalysis");
                 });
@@ -1229,6 +1235,51 @@ namespace SportsInDAL.Migrations
                         .IsUnique();
 
                     b.ToTable("Players");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.PlayerDrillAnalysis", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AnalyzedVideoUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("AvgBallSpeedKmh")
+                        .HasColumnType("float");
+
+                    b.Property<double>("AvgPlayerSpeedKmh")
+                        .HasColumnType("float");
+
+                    b.Property<double>("AvgRKneeAngleDeg")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("DrillDurationSeconds")
+                        .HasColumnType("float");
+
+                    b.Property<string>("OriginalVideoUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TotalBallTouches")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PlayerDrillAnalyses");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Post", b =>
@@ -1846,6 +1897,17 @@ namespace SportsInDAL.Migrations
                     b.Navigation("Lesson");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.DrillAnalysis", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "User")
+                        .WithMany("GoalkeeperAnalyses")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Institute", b =>
                 {
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "ApplicationUser")
@@ -1934,6 +1996,17 @@ namespace SportsInDAL.Migrations
                         .IsRequired();
 
                     b.Navigation("ApplicationUser");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.PlayerDrillAnalysis", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "User")
+                        .WithMany("PlayerAnalyses")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Post", b =>
@@ -2078,7 +2151,11 @@ namespace SportsInDAL.Migrations
 
                     b.Navigation("EnrolledCourses");
 
+                    b.Navigation("GoalkeeperAnalyses");
+
                     b.Navigation("InstituteProfile");
+
+                    b.Navigation("PlayerAnalyses");
 
                     b.Navigation("PlayerProfile");
 

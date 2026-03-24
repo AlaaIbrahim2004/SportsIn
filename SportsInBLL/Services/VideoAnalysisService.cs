@@ -20,7 +20,7 @@ namespace SportsInBLL.Services
         }
 
 
-        public async Task<DrillAnalysis> AnalyzeAndSaveAsync(string videoUrl, double keeperHeight)
+        public async Task<DrillAnalysis> AnalyzeAndSaveAsync(string videoUrl, double keeperHeight, string userId)
         {
             var aiApiUrl = "https://marwan001-goalkeeper-api.hf.space/analyze";
 
@@ -54,6 +54,7 @@ namespace SportsInBLL.Services
 
             var drillAnalysis = new DrillAnalysis
             {
+                UserId = userId,
                 OriginalVideoUrl = videoUrl,
                 KeeperHeightMeters = keeperHeight,
                 ReactionTimeSec = aiResult.Kpis.ReactionTimeSec,
@@ -67,6 +68,51 @@ namespace SportsInBLL.Services
             await _unitOfWork.CompleteAsync();
 
             return drillAnalysis;
+        }
+
+        public async Task<PlayerDrillAnalysis> AnalyzePlayerAndSaveAsync(string videoUrl, string userId)
+        {
+            var aiApiUrl = "https://marwan001-passing-drill.hf.space/analyze";
+
+            var payload = new
+            {
+                video_url = videoUrl
+            };
+
+            var jsonString = JsonSerializer.Serialize(payload);
+            var content = new StringContent(jsonString, System.Text.Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.PostAsync(aiApiUrl, content);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorDetails = await response.Content.ReadAsStringAsync();
+                throw new Exception($"AI API Error: {response.StatusCode} - {errorDetails}");
+            }
+
+            var aiResult = await response.Content.ReadFromJsonAsync<PlayerApiResponseDto>();
+
+            if (aiResult?.Status != "success")
+            {
+                throw new Exception("AI API returned unsuccessful status");
+            }
+
+            var playerAnalysis = new PlayerDrillAnalysis
+            {
+                UserId = userId,
+                OriginalVideoUrl = videoUrl,
+                DrillDurationSeconds = aiResult.Kpis.DrillDurationSeconds,
+                TotalBallTouches = aiResult.Kpis.TotalBallTouches,
+                AvgBallSpeedKmh = aiResult.Kpis.AvgBallSpeedKmh,
+                AvgPlayerSpeedKmh = aiResult.Kpis.AvgPlayerSpeedKmh,
+                AvgRKneeAngleDeg = aiResult.Kpis.AvgRKneeAngleDeg,
+                AnalyzedVideoUrl = aiResult.AnalyzedVideoUrl
+            };
+
+            await _unitOfWork.GetRepository<PlayerDrillAnalysis>().AddAsync(playerAnalysis);
+            await _unitOfWork.CompleteAsync();
+
+            return playerAnalysis;
         }
     }
 }
