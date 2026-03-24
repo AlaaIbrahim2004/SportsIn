@@ -808,6 +808,45 @@ namespace SportsInDAL.Migrations
                     b.ToTable("UserLessonProgresses");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.DrillAnalysis", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AnalyzedVideoUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("DeepestKneeAngleDeg")
+                        .HasColumnType("float");
+
+                    b.Property<double>("KeeperHeightMeters")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaxExtensionMeters")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaxVelocityKmh")
+                        .HasColumnType("float");
+
+                    b.Property<string>("OriginalVideoUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("ReactionTimeSec")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DrillAnalysis");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Institute", b =>
                 {
                     b.Property<int>("InstituteId")

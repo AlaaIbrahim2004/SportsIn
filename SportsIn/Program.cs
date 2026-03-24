@@ -184,7 +184,10 @@ builder.Services.AddHttpClient<IRecommendationService, RecommendationService>();
 #endregion
 builder.Services.AddSignalR();
 
-
+#region Video Analysis
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IVideoAnalysisService, VideoAnalysisService>();
+#endregion
 var app = builder.Build();
 
 

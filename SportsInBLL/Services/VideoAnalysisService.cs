@@ -1,0 +1,72 @@
+﻿using SportsInBLL.DTOs.Video_Analysis;
+using SportsInBLL.Interfaces;
+using SportsInDAL.Data.Entities;
+using SportsInDAL.Repositories;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace SportsInBLL.Services
+{
+    public class VideoAnalysisService : IVideoAnalysisService
+    {
+        private readonly HttpClient _httpClient;
+        private readonly IUnitOfWork _unitOfWork;
+
+        public VideoAnalysisService(HttpClient httpClient, IUnitOfWork unitOfWork)
+        {
+            _httpClient = httpClient;
+            _unitOfWork = unitOfWork;
+            _httpClient.Timeout = TimeSpan.FromMinutes(11);
+        }
+
+
+        public async Task<DrillAnalysis> AnalyzeAndSaveAsync(string videoUrl, double keeperHeight)
+        {
+            var aiApiUrl = "https://marwan001-goalkeeper-api.hf.space/analyze";
+
+
+            var requestPayload = new AiApiRequestDto
+            {
+                video_url = videoUrl,
+                keeper_height_m = keeperHeight
+            };
+            var jsonString = JsonSerializer.Serialize(requestPayload);
+            var content = new StringContent(jsonString, System.Text.Encoding.UTF8, "application/json");
+            var response = await _httpClient.PostAsync(aiApiUrl, content);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorDetails = await response.Content.ReadAsStringAsync();
+                throw new Exception($"AI API Error: {response.StatusCode} - {errorDetails}");
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new Exception("Failed to analyze video from AI API");
+            }
+
+            var aiResult = await response.Content.ReadFromJsonAsync<AiApiResponseDto>();
+
+            if (aiResult?.Status != "success")
+            {
+                throw new Exception("AI API returned unsuccessful status");
+            }
+
+            var drillAnalysis = new DrillAnalysis
+            {
+                OriginalVideoUrl = videoUrl,
+                KeeperHeightMeters = keeperHeight,
+                ReactionTimeSec = aiResult.Kpis.ReactionTimeSec,
+                MaxExtensionMeters = aiResult.Kpis.MaxExtensionM,
+                MaxVelocityKmh = aiResult.Kpis.MaxVelocityKmh,
+                DeepestKneeAngleDeg = aiResult.Kpis.DeepestKneeAngleDeg,
+                AnalyzedVideoUrl = aiResult.AnalyzedVideoUrl
+            };
+
+            await _unitOfWork.GetRepository<DrillAnalysis>().AddAsync(drillAnalysis);
+            await _unitOfWork.CompleteAsync();
+
+            return drillAnalysis;
+        }
+    }
+}
