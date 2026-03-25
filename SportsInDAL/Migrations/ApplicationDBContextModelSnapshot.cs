@@ -808,6 +808,66 @@ namespace SportsInDAL.Migrations
                     b.ToTable("UserLessonProgresses");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.DribblingDrillAnalysis", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AnalyzedVideoUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("AvgBallDistanceMeters")
+                        .HasColumnType("float");
+
+                    b.Property<double>("AvgPlayerSpeedKmh")
+                        .HasColumnType("float");
+
+                    b.Property<int>("ConeHits")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConePassesBackward")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConePassesForward")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("DrillDurationSeconds")
+                        .HasColumnType("float");
+
+                    b.Property<double>("HeadUpPercentage")
+                        .HasColumnType("float");
+
+                    b.Property<double>("HipBounceVarianceMeters")
+                        .HasColumnType("float");
+
+                    b.Property<string>("OriginalVideoUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TotalTouches")
+                        .HasColumnType("int");
+
+                    b.Property<double>("TouchesPerSecond")
+                        .HasColumnType("float");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DribblingDrillAnalysis");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.DrillAnalysis", b =>
                 {
                     b.Property<int>("Id")
@@ -1897,6 +1957,17 @@ namespace SportsInDAL.Migrations
                     b.Navigation("Lesson");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.DribblingDrillAnalysis", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "User")
+                        .WithMany("DribblingDrillAnalysis")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.DrillAnalysis", b =>
                 {
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "User")
@@ -2148,6 +2219,8 @@ namespace SportsInDAL.Migrations
                     b.Navigation("CoachProfile");
 
                     b.Navigation("CreatedCourses");
+
+                    b.Navigation("DribblingDrillAnalysis");
 
                     b.Navigation("EnrolledCourses");
 

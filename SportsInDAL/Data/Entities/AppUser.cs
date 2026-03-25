@@ -53,6 +53,7 @@ namespace SportsInDAL.Data.Entities
         public ICollection<PlayerDrillAnalysis> PlayerAnalyses { get; set; } = new List<PlayerDrillAnalysis>();
 
         public ICollection<DrillAnalysis> GoalkeeperAnalyses { get; set; } = new List<DrillAnalysis>();
+        public ICollection<DribblingDrillAnalysis> DribblingDrillAnalysis { get; set; } = new List<DribblingDrillAnalysis>();
         #endregion
     }
 }

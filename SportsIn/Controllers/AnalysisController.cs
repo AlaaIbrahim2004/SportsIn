@@ -59,5 +59,26 @@ namespace SportsInPL.Controllers
                 return StatusCode(500, ex.Message);
             }
         }
+
+        [HttpPost("analyze-dribbling")]
+        public async Task<IActionResult> AnalyzeDribbling([FromBody] PlayerApiRequestDto request)
+        {
+            try
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Unauthorized("User is not logged in properly.");
+                }
+
+                var result = await _analysisService.AnalyzeDribblingAndSaveAsync(request.video_url, userId);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ex.Message);
+            }
+        }
     }
 }

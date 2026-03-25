@@ -114,5 +114,50 @@ namespace SportsInBLL.Services
 
             return playerAnalysis;
         }
+        public async Task<DribblingDrillAnalysis> AnalyzeDribblingAndSaveAsync(string videoUrl, string userId)
+        {
+            var aiApiUrl = "https://marwan001-driblling.hf.space/analyze";
+
+            var payload = new { video_url = videoUrl };
+            var jsonString = JsonSerializer.Serialize(payload);
+            var content = new StringContent(jsonString, System.Text.Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.PostAsync(aiApiUrl, content);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorDetails = await response.Content.ReadAsStringAsync();
+                throw new Exception($"AI API Error: {response.StatusCode} - {errorDetails}");
+            }
+
+            var aiResult = await response.Content.ReadFromJsonAsync<DribblingApiResponseDto>();
+
+            if (aiResult?.Status != "success")
+            {
+                throw new Exception("AI API returned unsuccessful status");
+            }
+
+            var dribblingAnalysis = new DribblingDrillAnalysis
+            {
+                UserId = userId,
+                OriginalVideoUrl = videoUrl,
+                AnalyzedVideoUrl = aiResult.AnalyzedVideoUrl,
+                DrillDurationSeconds = aiResult.Kpis.DrillDurationSeconds,
+                TotalTouches = aiResult.Kpis.TotalTouches,
+                TouchesPerSecond = aiResult.Kpis.TouchesPerSecond,
+                AvgPlayerSpeedKmh = aiResult.Kpis.AvgPlayerSpeedKmh,
+                AvgBallDistanceMeters = aiResult.Kpis.AvgBallDistanceMeters,
+                HeadUpPercentage = aiResult.Kpis.HeadUpPercentage,
+                HipBounceVarianceMeters = aiResult.Kpis.HipBounceVarianceMeters,
+                ConePassesForward = aiResult.Kpis.ConePassesForward,
+                ConePassesBackward = aiResult.Kpis.ConePassesBackward,
+                ConeHits = aiResult.Kpis.ConeHits
+            };
+
+            await _unitOfWork.GetRepository<DribblingDrillAnalysis>().AddAsync(dribblingAnalysis);
+            await _unitOfWork.CompleteAsync();
+
+            return dribblingAnalysis;
+        }
     }
 }
