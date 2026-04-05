@@ -2,6 +2,8 @@
 using SportsInBLL.DTOs.OpportunityDtos;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
+using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Opportunities;
 using SportsInDAL.Data.Entities.Profile;
@@ -19,10 +21,9 @@ namespace SportsInBLL.Services
         private readonly ICloudinaryService _cloudinaryService;
         private readonly INotificationService _notificationService;
         private readonly IRecommendationService _recommendationService;
-        public OpportunityService(IUnitOfWork unitOfWork
-            ,ICloudinaryService cloudinaryService,
-            INotificationService notificationService)
-            , ICloudinaryService cloudinaryService,
+        public OpportunityService(IUnitOfWork unitOfWork,
+             ICloudinaryService cloudinaryService,
+             INotificationService notificationService,
              IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
@@ -319,8 +320,8 @@ namespace SportsInBLL.Services
                 }
 
                 // CompleteAsync will hit the database
-               var saved = await _unitOfWork.CompleteAsync() > 0;
-                if (saved)
+              // var saved = await _unitOfWork.CompleteAsync() > 0;
+                if (isSaved)
                 {
                     await _notificationService.SendNotificationAsync(
                         receiverIds: new List<string> { opportunity.PublisherId }, // The Club/Publisher
@@ -332,7 +333,7 @@ namespace SportsInBLL.Services
                     );
                 }
 
-                return saved;
+                return isSaved;
             }
             catch (Exception)
             {
@@ -626,10 +627,9 @@ namespace SportsInBLL.Services
                         labels: labelsList
                     );
                 }
-
-                return isSaved;
-                var saved = await _unitOfWork.CompleteAsync() > 0;
-                if (saved)
+                //var saved = await
+                //_unitOfWork.CompleteAsync() > 0;
+                if (isSaved)
                 {
                     var followerIds = await _unitOfWork.GetRepository<UserFollower>().GetQueryable()
                         .Where(f => f.TargetId == currentUserId)
@@ -648,7 +648,7 @@ namespace SportsInBLL.Services
                         );
                     }
                 }
-                return saved;
+                return isSaved;
             }
             catch
             {
