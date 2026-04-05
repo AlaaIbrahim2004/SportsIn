@@ -1,10 +1,15 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Achievements;
+using SportsInDAL.Data.Entities.Advertisements;
 using SportsInDAL.Data.Entities.Chat;
 using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
+using SportsInDAL.Data.Entities.Notifications;
+using SportsInDAL.Data.Entities.Opportunities;
 using SportsInDAL.Data.Entities.Payments;
+using SportsInDAL.Data.Entities.Posts;
 using SportsInDAL.Data.Entities.Profile;
 using System.Reflection;
 
@@ -34,6 +39,8 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<Post> Posts { get; set; }
         public DbSet<PostLike> PostLikes { get; set; }
         public DbSet<PostComment> PostComments { get; set; }
+        public DbSet<UserPostProgress> UserPostProgresses { get; set; }
+
 
         // Activity Log
         public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -59,6 +66,17 @@ namespace SportsInDAL.Data.DBContexts
         public DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
         public DbSet<UserSubscription> UserSubscriptions { get; set; }
         public DbSet<Transaction> Transactions { get; set; }
+
+
+        // Advertisements
+        public DbSet<Advertisement> Advertisements { get; set; }
+        public DbSet<AdTargetAudience> AdTargetAudiences { get; set; }
+        public DbSet<AdLike> AdLikes { get; set; }
+        public DbSet<AdComment> AdComments { get; set; }
+        public DbSet<UserAdProgress> UserAdProgresses { get; set; }
+
+        //Notifiction
+        public DbSet<Notification> Notifications { get; set; }
 
 
 

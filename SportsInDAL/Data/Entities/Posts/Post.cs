@@ -1,4 +1,4 @@
-﻿namespace SportsInDAL.Data.Entities
+﻿namespace SportsInDAL.Data.Entities.Posts
 {
     public class Post : BaseEntity
     {
@@ -14,6 +14,10 @@
 
         public int SportTypeId { get; set; }
         public virtual SportTypeEntity SportType { get; set; } = null!;
+
+        public double VideoDuration { get; set; }
+
+        public virtual ICollection<UserPostProgress> UserProgress { get; set; } = new HashSet<UserPostProgress>();
 
         #region Recommendation
         public string? GorseLabels { get; set; }

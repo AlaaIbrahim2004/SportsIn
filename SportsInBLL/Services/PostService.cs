@@ -1,10 +1,13 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SportsInBLL.DTOs;
+using SportsInBLL.DTOs.Courses;
 using SportsInBLL.DTOs.Posts;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Enums.Notifications;
+using SportsInDAL.Data.Entities.Posts;
 using SportsInDAL.Repositories;
 
 
@@ -14,12 +17,15 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICloudinaryService _cloudinary;
+        private readonly INotificationService _notificationService;
         private readonly IRecommendationService _recommendationService;
 
+        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary,INotificationService notificationService)
         public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _cloudinary = cloudinary;
+            _notificationService = notificationService;
             _recommendationService = recommendationService;
         }
 
@@ -67,6 +73,7 @@ namespace SportsInBLL.Services
                 Title = model.Title,
                 Description = model.Description,
                 MediaUrl = mediaUrl,
+                VideoDuration = model.VideoDuration,
                 AppUserId = userId,
                 SportTypeId = model.SportTypeId,
                 IsActive = true,
@@ -126,6 +133,16 @@ namespace SportsInBLL.Services
                     IsActive = p.IsActive,
                     CreatedAt = p.CreatedAt,
                     SportTypeId = p.SportTypeId,
+
+
+                    VideoDuration = p.VideoDuration,
+
+                    WatchedTime = p.UserProgress.Where(up => up.AppUserId == userId).Select(up => up.WatchedTime).FirstOrDefault(),
+                    IsWatched = p.UserProgress.Any(up => up.AppUserId == userId && up.IsWatched),
+                    LastWatchedAt = p.UserProgress.Where(up => up.AppUserId == userId).Select(up => (DateTime?)up.LastWatchedAt).FirstOrDefault(),
+                    VideoZoomScale = p.UserProgress.Where(up => up.AppUserId == userId).Select(up => up.VideoZoomScale).FirstOrDefault() == 0
+                     ? 1.0 : p.UserProgress.Where(up => up.AppUserId == userId).Select(up => up.VideoZoomScale).FirstOrDefault(),
+
 
                     Author = new UserSummaryDto
                     {
@@ -485,12 +502,23 @@ namespace SportsInBLL.Services
                    CreatedAt = p.CreatedAt,
                    SportTypeId = p.SportTypeId,
 
-                   Author = new UserSummaryDto
-                   {
-                       UserId = p.AppUserId,
-                       FullName = $"{p.AppUser.Name.FirstName} {p.AppUser.Name.SecondName}",
-                       ProfilePictureUrl = p.AppUser.ProfilePicture
-                   },
+
+                    VideoDuration = p.VideoDuration,
+
+
+                    WatchedTime = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.WatchedTime).FirstOrDefault(),
+                    IsWatched = p.UserProgress.Any(up => up.AppUserId == currentUserId && up.IsWatched),
+                    LastWatchedAt = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => (DateTime?)up.LastWatchedAt).FirstOrDefault(),
+                    VideoZoomScale = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.VideoZoomScale).FirstOrDefault() == 0
+                     ? 1.0 : p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.VideoZoomScale).FirstOrDefault(),
+
+
+                    Author = new UserSummaryDto
+                    {
+                        UserId = p.AppUserId,
+                        FullName = $"{p.AppUser.Name.FirstName} {p.AppUser.Name.SecondName}",
+                        ProfilePictureUrl = p.AppUser.ProfilePicture
+                    },
 
                    LikesCount = p.Likes.Count(l => !l.IsDeleted),
                    CommentsCount = p.Comments.Count(c => !c.IsDeleted),
@@ -555,11 +583,15 @@ namespace SportsInBLL.Services
 
             post.Title = model.Title;
             post.Description = model.Description;
+            post.VideoDuration = model.VideoDuration;
             post.SportTypeId = model.SportTypeId;
             post.UpdatedAt = DateTime.UtcNow;
 
             // 2. نجهز الـ Labels الجديدة بناءً على التعديل
             var labelsList = new List<string> { "post", $"{sport.Name.Replace(" ", "")}" };
+
+            _unitOfWork.GetRepository<Post>().Update(post);
+
 
             if (model.MediaFile != null)
             {
@@ -717,6 +749,14 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> ToggleLikeAsync(Guid postId, string userId)
         {
+            // Post used in notification
+            var post = await _unitOfWork.GetRepository<Post>().GetQueryable()
+               .AsNoTracking()
+               .FirstOrDefaultAsync(p => p.Id == postId);
+            if (post == null)
+                return AuthResponseDto.Failure("Post not found.");
+
+
             var existingLike = await _unitOfWork.GetRepository<PostLike>().GetQueryable()
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(l => l.PostId == postId && l.AppUserId == userId); // My likes
@@ -779,7 +819,19 @@ namespace SportsInBLL.Services
                 Timestamp = now
             });
 
-            await _unitOfWork.CompleteAsync();
+            var result = await _unitOfWork.CompleteAsync();
+
+            if (result > 0 && action == ActivityAction.Like && post.AppUserId != userId)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { post.AppUserId }, 
+                    senderId: userId,                                
+                    title: "New Like",
+                    body: "Someone liked your post.",
+                    type: NotificationType.PostLike,
+                    relatedEntityId: postId.ToString() 
+                );
+            }
 
             if (action == ActivityAction.Like)
             {
@@ -807,6 +859,13 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> AddCommentAsync(Guid postId, string userId, string text)
         {
+            // Post used in notification
+            var post = await _unitOfWork.GetRepository<Post>().GetQueryable()
+               .AsNoTracking()
+               .FirstOrDefaultAsync(p => p.Id == postId);
+
+            if (post == null)
+                return AuthResponseDto.Failure("Post not found.");
             var commentId = Guid.NewGuid();
 
             var comment = new PostComment
@@ -832,6 +891,17 @@ namespace SportsInBLL.Services
 
 
             var result = await _unitOfWork.CompleteAsync();
+            if (result > 0 && post.AppUserId != userId)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { post.AppUserId },
+                    senderId: userId,
+                    title: "New Comment",
+                    body: "Someone commented on your post.",
+                    type: NotificationType.PostComment,
+                    relatedEntityId: postId.ToString()
+                );
+            }
 
             if (result > 0)
             {
@@ -978,6 +1048,56 @@ namespace SportsInBLL.Services
         }
 
 
+
+
+        public async Task<AuthResponseDto> UpdatePostProgressAsync(Guid postId, ProgressUpdateDto dto, string userId)
+        {
+            var progressRepo = _unitOfWork.GetRepository<UserPostProgress>();
+            var progress = await progressRepo.GetQueryable()
+                .FirstOrDefaultAsync(p => p.PostId == postId && p.AppUserId == userId);
+
+            bool isFirstTimeCompleting = false;
+
+            if (progress == null)
+            {
+                progress = new UserPostProgress
+                {
+                    PostId = postId,
+                    AppUserId = userId,
+                    WatchedTime = dto.WatchedTime,
+                    IsWatched = dto.IsWatched,
+                    VideoZoomScale = dto.ZoomScale > 0 ? dto.ZoomScale : 1.0,
+                    LastWatchedAt = DateTime.UtcNow
+                };
+                await progressRepo.AddAsync(progress);
+                if (dto.IsWatched) isFirstTimeCompleting = true;
+            }
+            else
+            {
+                if (dto.IsWatched && !progress.IsWatched) isFirstTimeCompleting = true;
+
+                progress.WatchedTime = dto.WatchedTime;
+                progress.IsWatched = dto.IsWatched;
+                progress.VideoZoomScale = dto.ZoomScale > 0 ? dto.ZoomScale : 1.0;
+                progress.LastWatchedAt = DateTime.UtcNow;
+                progress.UpdatedAt = DateTime.UtcNow;
+            }
+
+            if (isFirstTimeCompleting)
+            {
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(new ActivityLog
+                {
+                    ActionType = ActivityAction.Complete,
+                    EntityType = ActivityEntity.Post,
+                    EntityId = postId.ToString(),
+                    AppUserId = userId,
+                    AdditionalInfo = "Post Video First-Time Completion"
+                });
+            }
+
+            var result = await _unitOfWork.CompleteAsync();
+            return result > 0 ? AuthResponseDto.Success("Progress updated.") : AuthResponseDto.Failure("Error saving progress.");
+        }
     }
 
 }

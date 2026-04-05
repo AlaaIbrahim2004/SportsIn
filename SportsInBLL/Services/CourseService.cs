@@ -7,6 +7,8 @@ using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Enums.Notifications;
+using SportsInDAL.Data.Entities.Profile;
 using SportsInDAL.Repositories;
 
 namespace SportsInBLL.Services
@@ -16,13 +18,17 @@ namespace SportsInBLL.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
         private readonly ICloudinaryService _cloudinary;
+        private readonly INotificationService _notificationService;
         private readonly IRecommendationService _recommendationService;
 
+        public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary,
+            INotificationService notificationService)
         public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
             _cloudinary = cloudinary;
+            _notificationService = notificationService;
             _recommendationService = recommendationService;
         }
 
@@ -88,6 +94,30 @@ namespace SportsInBLL.Services
                 );
                 return AuthResponseDto.Success("Course created successfully!");
 
+            if (result > 0)
+            {
+                // Fetch all IDs of users following this coach
+                var followerIds = await _unitOfWork.GetRepository<UserFollower>().GetQueryable()
+                    .Where(f => f.TargetId == creatorId)
+                    .Select(f => f.ObserverId)
+                    .ToListAsync();
+
+                // If there are followers, send them a notification at once
+                if (followerIds.Any())
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: followerIds,
+                        senderId: creatorId,
+                        title: "New Course Alert",
+                        body: $"Published a new course: {course.Title}",
+                        type: NotificationType.CoursePublished,
+                        relatedEntityId: course.Id.ToString() // For the mobile app to open course details
+                    );
+                }
+                return AuthResponseDto.Success("Course created successfully!");
+            }
+            return AuthResponseDto.Failure("Failed to create the course.");
+        }
             }
             else
             {
@@ -139,10 +169,33 @@ namespace SportsInBLL.Services
 
             var result = await _unitOfWork.CompleteAsync();
 
-            return result > 0
-                ? AuthResponseDto.Success("Lesson uploaded and added successfully!")
-                : AuthResponseDto.Failure("Failed to save the lesson.");
+            if (result > 0)
+            {
+                // 1. Get all IDs of enrolled students for this course
+                var enrolledStudentIds = await _unitOfWork.GetRepository<Enrollment>().GetQueryable()
+                    .Where(e => e.CourseId == courseId)
+                    .Select(e => e.AppUserId)
+                    .ToListAsync();
+
+                // 2. If there are enrolled students, send them a notification at once
+                if (enrolledStudentIds.Any())
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: enrolledStudentIds,
+                        senderId: currentUserId, // Sender is the coach owning the course
+                        title: "New Lesson Added!",
+                        body: $"A new lesson '{lesson.Title}' was added to '{course.Title}'.",
+                        type: NotificationType.CourseLessonAdded,
+                        relatedEntityId: courseId.ToString() // For the mobile app to open the course screen on click
+                    );
+                }
+
+                return AuthResponseDto.Success("Lesson uploaded and added successfully!");
+            }
+
+            return AuthResponseDto.Failure("Failed to save the lesson.");
         }
+
 
 
         public async Task<AuthResponseDto> UpdateCourseAsync(Guid id, CourseFormDto dto, string currentUserId)
@@ -583,17 +636,18 @@ namespace SportsInBLL.Services
 
 
         public async Task<PagedResultDto<CourseResponseDto>> GetCreatedCoursesAsync(
-    string creatorId, string? searchTerm = null,
+          string targetUserId,
+            string currentUserId, string? searchTerm = null,
             int? sportTypeId = null, int pageNumber = 1, int pageSize = 10)
         {
             var query = _unitOfWork.GetRepository<Course>().GetQueryable()
-                .Where(c => c.AppUserId == creatorId);
+                .Where(c => c.AppUserId == targetUserId);
 
             if (!string.IsNullOrWhiteSpace(searchTerm))
             {
                 query = query.Where(c => c.Title.Contains(searchTerm) || c.Description.Contains(searchTerm));
 
-                await LogSearchActivity(creatorId, searchTerm);
+                await LogSearchActivity(currentUserId, searchTerm);
             }
 
             if (sportTypeId.HasValue)
@@ -614,9 +668,13 @@ namespace SportsInBLL.Services
                     ThumbnailUrl = c.ThumbnailUrl,
                     CreatedAt = c.CreatedAt,
 
-                    IsOwner = true,
-                    IsEnrolled = false,
-                    Progress = 100, // IsOwner
+                    IsOwner = c.AppUserId == currentUserId,
+                    IsEnrolled = c.Enrollments.Any(e => e.AppUserId == currentUserId),
+
+                    Progress = c.AppUserId == currentUserId ? 100 :
+                       (c.Lessons.Count == 0 ? 0 :
+                       (double)c.Lessons.Count(l => l.UserProgresses.Any(p => p.AppUserId == currentUserId && p.IsWatched))
+                       / c.Lessons.Count * 100),
 
                     TotalDurationHours = c.Lessons.Sum(l => l.Duration) / 3600.0,
                     EnrolledUsersCount = c.Enrollments.Count,
@@ -963,8 +1021,23 @@ namespace SportsInBLL.Services
             actionType: ActivityAction.Enroll
             );
             var result = await _unitOfWork.CompleteAsync();
-            return result > 0 ? AuthResponseDto.Success("Successfully enrolled!") : AuthResponseDto.Failure("Error during enrollment.");
+            if (result > 0)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { course.AppUserId }, // The course owner is the receiver
+                    senderId: userId,                                   // The person who purchased
+                    title: "New Enrollment!",
+                    body: "Someone just enrolled in your course.",
+                    type: NotificationType.CoursePurchased,
+                    relatedEntityId: courseId.ToString()
+                );
+
+                return AuthResponseDto.Success("Successfully enrolled!");
+            }
+
+            return AuthResponseDto.Failure("Error during enrollment.");
         }
+
 
 
         public async Task<AuthResponseDto> UnenrollFromCourseAsync(Guid courseId, string userId)

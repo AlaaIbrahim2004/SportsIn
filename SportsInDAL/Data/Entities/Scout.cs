@@ -6,6 +6,7 @@ namespace SportsInDAL.Data.Entities
     {
         public int ScoutId { get; set; }
         public SportType SportType { get; set; }
+        public int Age { get; set; }
         public int Experience_Years { get; set; }
         public int NumberOfPlayer { get; set; }
         public AppUser ApplicationUser { get; set; } = null!;

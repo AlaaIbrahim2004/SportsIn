@@ -1,4 +1,5 @@
 ﻿using SportsInBLL.DTOs;
+using SportsInBLL.DTOs.Courses;
 using SportsInBLL.DTOs.Posts;
 using SportsInBLL.DTOs.Shared;
 
@@ -50,5 +51,8 @@ namespace SportsInBLL.Interfaces
 
         /* Soft delete a comment (Only by Author) */
         Task<AuthResponseDto> DeleteCommentAsync(Guid commentId, string userId);
+
+
+        Task<AuthResponseDto> UpdatePostProgressAsync(Guid postId, ProgressUpdateDto dto, string userId);
     }
 }
