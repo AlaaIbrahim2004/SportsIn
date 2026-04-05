@@ -5,9 +5,6 @@ using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Profile;
 using SportsInDAL.Repositories;
-using SportsInDAL.Repositories.Interfaces;
-using System;
-using System.Threading.Tasks;
 
 namespace SportsInBLL.Services
 {
@@ -19,11 +16,13 @@ namespace SportsInBLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly INotificationService _notificationService;
+        private readonly IRecommendationService _recommendationService;
 
         public SocialService(IUnitOfWork unitOfWork, INotificationService notificationService)
         {
             _unitOfWork = unitOfWork;
             _notificationService = notificationService;
+            _recommendationService = recommendationService;
         }
 
         public async Task<PagedResultDto<UserConnectionDto>> GetAllConnectionsRequestsAsync(string userId, int pageNumber, int pageSize)
@@ -65,16 +64,32 @@ namespace SportsInBLL.Services
                 {
                     // Action: Unfollow
                     _unitOfWork.GetRepository<UserFollower>().Delete(existingFollow);
-                    return await _unitOfWork.CompleteAsync() > 0;
+                    var success = await _unitOfWork.CompleteAsync() > 0;
+
+                    if (success)
+                    {
+                        // نبلغ جورس يمسح الـ Follow ده
+                        await _recommendationService.DeleteFeedbackAsync("Follow", observerId, targetId, ActivityEntity.profile);
+                    }
+                    return success;
                 }
 
-                // Action: Follow
                 var newFollow = new UserFollower
                 {
                     ObserverId = observerId,
                     TargetId = targetId,
                     CreatedAt = DateTime.UtcNow
                 };
+                await _unitOfWork.GetRepository<UserFollower>().AddAsync(newFollow);
+                // Follow
+                // ... إضافة الـ newFollow ...
+                var result = await _unitOfWork.CompleteAsync() > 0;
+                if (result)
+                {
+                    await _recommendationService.SendFeedbackAsync("Follow", observerId, targetId, ActivityEntity.profile, ActivityAction.Follow);
+                }
+                return result;
+
 
                 await _unitOfWork.GetRepository<UserFollower>().AddAsync(newFollow);
 
@@ -179,6 +194,14 @@ namespace SportsInBLL.Services
                 {
                     return false;
                 }
+                var success = await _unitOfWork.CompleteAsync() > 0;
+
+                // لو الحفظ نجح والحالة كانت قبول، نبلغ جورس
+                if (success && status == "Accepted")
+                {
+                    await _recommendationService.SendFeedbackAsync("Connect", userId, senderId, ActivityEntity.profile, ActivityAction.Connect);
+                    await _recommendationService.SendFeedbackAsync("Connect", senderId, userId, ActivityEntity.profile, ActivityAction.Connect);
+                }
 
                 var saved = await _unitOfWork.CompleteAsync() > 0;
                 // Send notification ONLY if the request is accepted
@@ -216,7 +239,14 @@ namespace SportsInBLL.Services
                 if (connection == null) return false;
 
                 _unitOfWork.GetRepository<UserConnection>().Delete(connection);
-                return await _unitOfWork.CompleteAsync() > 0;
+                var success = await _unitOfWork.CompleteAsync() > 0;
+
+                if (success)
+                {
+                    await _recommendationService.DeleteFeedbackAsync("Connect", userId, targetId, ActivityEntity.profile);
+                    await _recommendationService.DeleteFeedbackAsync("Connect", targetId, userId, ActivityEntity.profile);
+                }
+                return success;
             }
             catch (Exception)
             {

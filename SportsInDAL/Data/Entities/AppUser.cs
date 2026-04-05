@@ -52,6 +52,14 @@ namespace SportsInDAL.Data.Entities
 
         #endregion
 
+        #region Video Analysis
+
+        public ICollection<PlayerDrillAnalysis> PlayerAnalyses { get; set; } = new List<PlayerDrillAnalysis>();
+
+        public ICollection<DrillAnalysis> GoalkeeperAnalyses { get; set; } = new List<DrillAnalysis>();
+        public ICollection<DribblingDrillAnalysis> DribblingDrillAnalysis { get; set; } = new List<DribblingDrillAnalysis>();
+        #endregion
+
 
         // Advertisements
         public virtual ICollection<Advertisement> Advertisements { get; set; } = new HashSet<Advertisement>();

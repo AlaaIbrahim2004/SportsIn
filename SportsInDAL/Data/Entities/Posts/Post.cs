@@ -18,5 +18,9 @@
         public double VideoDuration { get; set; }
 
         public virtual ICollection<UserPostProgress> UserProgress { get; set; } = new HashSet<UserPostProgress>();
+
+        #region Recommendation
+        public string? GorseLabels { get; set; }
+        #endregion
     }
 }

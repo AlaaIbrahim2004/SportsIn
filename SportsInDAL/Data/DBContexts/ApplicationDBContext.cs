@@ -1,5 +1,4 @@
-﻿using System.Reflection;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Achievements;
@@ -12,6 +11,7 @@ using SportsInDAL.Data.Entities.Opportunities;
 using SportsInDAL.Data.Entities.Payments;
 using SportsInDAL.Data.Entities.Posts;
 using SportsInDAL.Data.Entities.Profile;
+using System.Reflection;
 
 namespace SportsInDAL.Data.DBContexts
 {
@@ -89,6 +89,13 @@ namespace SportsInDAL.Data.DBContexts
         #region Chatbot
         public DbSet<ChatSession> ChatSessions { get; set; }
         public DbSet<ChatMessage> ChatMessages { get; set; }
+        #endregion
+
+        #region Video Analsis
+
+        public DbSet<DrillAnalysis> DrillAnalysis { get; set; }
+        public DbSet<PlayerDrillAnalysis> PlayerDrillAnalyses { get; set; }
+        public DbSet<DribblingDrillAnalysis> DribblingDrillAnalysis { get; set; }
         #endregion
         /*
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
