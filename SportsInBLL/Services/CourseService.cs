@@ -21,9 +21,9 @@ namespace SportsInBLL.Services
         private readonly INotificationService _notificationService;
         private readonly IRecommendationService _recommendationService;
 
-        public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary,
-            INotificationService notificationService)
-        public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary, IRecommendationService recommendationService)
+        //public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary,
+        //    INotificationService notificationService)
+        public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary, INotificationService notificationService, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
@@ -92,8 +92,8 @@ namespace SportsInBLL.Services
                 labels: labels,
                 isHidden: false
                 );
-                return AuthResponseDto.Success("Course created successfully!");
-
+                // return AuthResponseDto.Success("Course created successfully!");
+            }
             if (result > 0)
             {
                 // Fetch all IDs of users following this coach
@@ -117,13 +117,6 @@ namespace SportsInBLL.Services
                 return AuthResponseDto.Success("Course created successfully!");
             }
             return AuthResponseDto.Failure("Failed to create the course.");
-        }
-            }
-            else
-            {
-
-                return AuthResponseDto.Failure("Failed to create the course.");
-            }
         }
 
         public async Task<AuthResponseDto> AddLessonAsync(Guid courseId, LessonFormDto dto, string currentUserId)

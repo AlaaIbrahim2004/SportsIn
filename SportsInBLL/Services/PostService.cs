@@ -20,8 +20,8 @@ namespace SportsInBLL.Services
         private readonly INotificationService _notificationService;
         private readonly IRecommendationService _recommendationService;
 
-        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary,INotificationService notificationService)
-        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary, IRecommendationService recommendationService)
+        //public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary,INotificationService notificationService)
+        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary,INotificationService notificationService, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _cloudinary = cloudinary;

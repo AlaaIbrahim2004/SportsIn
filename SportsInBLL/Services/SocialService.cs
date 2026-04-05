@@ -2,6 +2,7 @@
 using SportsInBLL.DTOs.Profile_DTOs;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
+using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Profile;
 using SportsInDAL.Repositories;
@@ -18,7 +19,7 @@ namespace SportsInBLL.Services
         private readonly INotificationService _notificationService;
         private readonly IRecommendationService _recommendationService;
 
-        public SocialService(IUnitOfWork unitOfWork, INotificationService notificationService)
+        public SocialService(IUnitOfWork unitOfWork, INotificationService notificationService, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _notificationService = notificationService;
@@ -84,19 +85,18 @@ namespace SportsInBLL.Services
                 // Follow
                 // ... إضافة الـ newFollow ...
                 var result = await _unitOfWork.CompleteAsync() > 0;
+               
                 if (result)
                 {
                     await _recommendationService.SendFeedbackAsync("Follow", observerId, targetId, ActivityEntity.profile, ActivityAction.Follow);
                 }
-                return result;
 
+               // await _unitOfWork.GetRepository<UserFollower>().AddAsync(newFollow);
 
-                await _unitOfWork.GetRepository<UserFollower>().AddAsync(newFollow);
-
-                var saved = await _unitOfWork.CompleteAsync() > 0;
+               // var saved = await _unitOfWork.CompleteAsync() > 0;
 
                 //Send notification after successful follow
-                if (saved)
+                if (result)
                 {
                     await _notificationService.SendNotificationAsync(
                         receiverIds: new List<string> { targetId }, // Sends to the user being followed
@@ -107,7 +107,7 @@ namespace SportsInBLL.Services
                         relatedEntityId: observerId                 // Sender's ID so the mobile app can navigate to their profile
                     );
                 }
-                return true;
+                return result;
             }
             catch (Exception)
             {
@@ -203,9 +203,9 @@ namespace SportsInBLL.Services
                     await _recommendationService.SendFeedbackAsync("Connect", senderId, userId, ActivityEntity.profile, ActivityAction.Connect);
                 }
 
-                var saved = await _unitOfWork.CompleteAsync() > 0;
+                //var saved = await _unitOfWork.CompleteAsync() > 0;
                 // Send notification ONLY if the request is accepted
-                if (saved && status == "Accepted")
+                if (success && status == "Accepted")
                 {
                     await _notificationService.SendNotificationAsync(
                         receiverIds: new List<string> { senderId }, // The notification goes back to the original sender
@@ -217,7 +217,7 @@ namespace SportsInBLL.Services
                     );
                 }
 
-                return saved;
+                return success;
             }
             catch (Exception)
             {
