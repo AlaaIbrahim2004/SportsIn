@@ -7,8 +7,10 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SportsInBLL.Hubs;
 using SportsInBLL.Interfaces;
+using SportsInBLL.Interfaces.AdminDashBoard;
 using SportsInBLL.Mappings;
 using SportsInBLL.Services;
+using SportsInBLL.Services.AdminDashBoard;
 using SportsInBLL.Settings;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
@@ -183,6 +185,7 @@ builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IAdvertisementService, AdvertisementService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
 
 
 #region Chatbot
@@ -207,6 +210,12 @@ app.UseSwaggerUI(c =>
 {
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "SportsIn API V1");
 });
+
+// السطر ده بيخلي السيرفر يفتح index.html أوتوماتيك لو اليوزر مكتبش اسم الفايل
+app.UseDefaultFiles();
+
+// السطر ده هو اللي بيسمح للسيرفر إنه يعرض ملفات الـ HTML والصور
+app.UseStaticFiles();
 
 app.UseHttpsRedirection();
 
