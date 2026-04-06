@@ -1673,7 +1673,7 @@ namespace SportsInDAL.Migrations
                     b.ToTable("PlayerDrillAnalyses");
                 });
 
-            modelBuilder.Entity("SportsInDAL.Data.Entities.Post", b =>
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Posts.Post", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -2584,7 +2584,7 @@ namespace SportsInDAL.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("SportsInDAL.Data.Entities.Post", b =>
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Posts.Post", b =>
                 {
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "AppUser")
                         .WithMany("Posts")
