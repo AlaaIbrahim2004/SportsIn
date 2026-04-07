@@ -1,0 +1,787 @@
+﻿using Microsoft.EntityFrameworkCore;
+using SportsInBLL.DTOs.OpportunityDtos;
+using SportsInBLL.DTOs.Shared;
+using SportsInBLL.Interfaces;
+using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Enums.Notifications;
+using SportsInDAL.Data.Entities.Opportunities;
+using SportsInDAL.Data.Entities.Profile;
+using SportsInDAL.Repositories;
+using System.Runtime.Intrinsics.Arm;
+
+namespace SportsInBLL.Services
+{
+    /// <summary>
+    /// Service for managing sports opportunities with high-performance search and pagination.
+    /// </summary>
+    public class OpportunityService : IOpportunityService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ICloudinaryService _cloudinaryService;
+        private readonly INotificationService _notificationService;
+        private readonly IRecommendationService _recommendationService;
+        public OpportunityService(IUnitOfWork unitOfWork,
+             ICloudinaryService cloudinaryService,
+             INotificationService notificationService,
+             IRecommendationService recommendationService)
+        {
+            _unitOfWork = unitOfWork;
+            _cloudinaryService = cloudinaryService;
+            _notificationService = notificationService;
+            _recommendationService = recommendationService;
+        }
+
+        /// <summary>
+        /// Gets a paginated list of opportunities for the main feed.
+        /// Returning OpportunityReadDto (Lightweight version).
+        /// </summary>
+        ///  
+
+        //public async Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize, string userId)
+        //{
+        //    try
+        //    {
+        //        var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+        //            .AsNoTracking()
+        //            //.Include(o => o.Publisher)
+        //            .Where(o => o.IsActive && o.EndDate > DateTime.UtcNow);
+
+        //        // Search by Title
+        //        if (!string.IsNullOrWhiteSpace(searchTerm))
+        //        {
+        //            searchTerm = searchTerm.Trim().ToLower();
+        //            query = query.Where(o => o.Title.ToLower().Contains(searchTerm));
+        //        }
+
+        //        // Filter by Sport if provided
+        //        if (sportTypeId.HasValue && sportTypeId > 0)
+        //        {
+        //            query = query.Where(o => o.SportTypeId == sportTypeId);
+        //        }
+
+        //        var totalCount = await query.CountAsync();
+
+        //        var items = await query
+        //            .OrderByDescending(o => o.CreatedAt)
+        //            .Skip((pageNumber - 1) * pageSize)
+        //            .Take(pageSize)
+        //            .Select(o => new OpportunityReadDto
+        //            {
+        //                Id = o.Id,
+        //                Title = o.Title,
+        //                MediaUrl = o.MediaUrl,
+        //                PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+        //                CreatedAt = o.CreatedAt,
+        //                // Flag to help mobile UI decide which buttons to show
+        //                IsOwner = userId != null && o.PublisherId == userId
+        //            })
+        //            .ToListAsync();
+
+        //        return new PagedResultDto<OpportunityReadDto>
+        //        {
+        //            Items = items,
+        //            TotalCount = totalCount,
+        //            PageNumber = pageNumber,
+        //            PageSize = pageSize
+        //        };
+        //    }
+        //    catch (Exception)
+        //    {
+        //        return new PagedResultDto<OpportunityReadDto> { PageNumber = pageNumber, PageSize = pageSize };
+        //    }
+        //}
+
+
+        public async Task<PagedResultDto<OpportunityReadDto>> GetAllOpportunitiesAsync(string? searchTerm, int? sportTypeId, int pageNumber, int pageSize, string userId)
+        {
+            try
+            {
+                // 1. التشييك الأول: هل اليوزر بيتصفح عادي ولا بيبحث؟
+                bool isBrowsingFeed = string.IsNullOrWhiteSpace(searchTerm) && (!sportTypeId.HasValue || sportTypeId <= 0);
+
+                List<string> gorseIds = new List<string>();
+                int offset = (pageNumber - 1) * pageSize;
+
+                // 2. لو بيتصفح عادي، نحاول نجيب من جورس
+                if (isBrowsingFeed)
+                {
+                    if (!string.IsNullOrEmpty(userId))
+                    {
+                        // ترشيحات مخصصة
+                        gorseIds = await _recommendationService.GetRecommendationsAsync(userId, "opp", pageSize, offset);
+                    }
+
+                    // 💡 التعديل هنا: لو مفيش UserId (زائر) أو جورس مرجعش ترشيحات مخصصة (يوزر جديد)
+                    if (gorseIds == null || !gorseIds.Any())
+                    {
+                        gorseIds = await _recommendationService.GetPopularAsync("opp", pageSize, offset);
+                    }
+                }
+                var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                .AsNoTracking()
+                //.Include(o => o.Publisher)
+                .Where(o => o.IsActive && o.EndDate > DateTime.UtcNow);
+
+                // Search by Title
+                if (!string.IsNullOrWhiteSpace(searchTerm))
+                {
+                    searchTerm = searchTerm.Trim().ToLower();
+                    query = query.Where(o => o.Title.ToLower().Contains(searchTerm));
+                }
+
+                // Filter by Sport if provided
+                if (sportTypeId.HasValue && sportTypeId > 0)
+                {
+                    query = query.Where(o => o.SportTypeId == sportTypeId);
+                }
+
+                var totalCount = await query.CountAsync();
+                List<OpportunityReadDto> items;
+                if (gorseIds != null && gorseIds.Any())
+                {
+                    var recommendedGuids = gorseIds
+                    .Select(id => id.Replace("opp_", ""))
+                    .Where(id => Guid.TryParse(id, out _))
+                    .Select(Guid.Parse)
+                    .ToList();
+
+                    var dbItems = await query
+                        .Where(o => recommendedGuids.Contains(o.Id))
+                        .Select(o => new OpportunityReadDto
+                        {
+                            Id = o.Id,
+                            Title = o.Title,
+                            MediaUrl = o.MediaUrl,
+                            PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                            CreatedAt = o.CreatedAt,
+                            IsOwner = userId != null && o.PublisherId == userId
+                        })
+                        .ToListAsync();
+
+                    items = dbItems.OrderBy(o => recommendedGuids.IndexOf(o.Id)).ToList();
+                }
+                else
+                {
+
+                    items = await query
+                     .OrderByDescending(o => o.CreatedAt)
+                     .Skip((pageNumber - 1) * pageSize)
+                     .Take(pageSize)
+                     .Select(o => new OpportunityReadDto
+                     {
+                         Id = o.Id,
+                         Title = o.Title,
+                         MediaUrl = o.MediaUrl,
+                         PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                         CreatedAt = o.CreatedAt,
+                         // Flag to help mobile UI decide which buttons to show
+                         IsOwner = userId != null && o.PublisherId == userId
+                     })
+                     .ToListAsync();
+                }
+
+                return new PagedResultDto<OpportunityReadDto>
+                {
+                    Items = items,
+                    TotalCount = totalCount,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize
+                };
+            }
+            catch (Exception)
+            {
+                return new PagedResultDto<OpportunityReadDto>
+                {
+                    PageNumber = pageNumber,
+                    Items = new List<OpportunityReadDto>(),
+                    PageSize = pageSize
+                };
+            }
+        }
+
+        public async Task<bool> ToggleOpportunityActiveStatusAsync(Guid opportunityId, string currentUserId)
+        {
+            try
+            {
+                var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .FirstOrDefaultAsync(o => o.Id == opportunityId);
+
+                if (opportunity == null || opportunity.PublisherId != currentUserId)
+                    return false;
+                opportunity.IsActive = !opportunity.IsActive;
+
+                // Validation: Cannot activate an already expired opportunity
+                if (!opportunity.IsActive && opportunity.EndDate < DateTime.UtcNow) return false;
+
+                _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
+
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+                    var labels = opportunity.GorseLabels?.Split(',').ToList() ?? new List<string>();
+
+                    await _recommendationService.SyncItemAsync(
+                        itemId: opportunity.Id.ToString(),
+                        categories: new List<string> { "opp" },
+                        labels: labels,
+                        isHidden: !opportunity.IsActive
+                    );
+                }
+
+                return isSaved;
+            }
+            catch { return false; }
+        }
+
+
+
+        public async Task<OpportunityDetailsFormDto?> GetOpportunityForEditAsync(Guid id, string userId)
+        {
+            try
+            {
+                bool isAlreadyApplied = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
+                    .AnyAsync(a => a.OpportunityId == id && a.ApplicantId == userId);
+                // We project directly to the DTO. EF handles the Join for SportType automatically.
+                var OpportunityDetailsFormDto = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .AsNoTracking()
+                    .Where(o => o.Id == id)
+                    .Select(o => new OpportunityDetailsFormDto
+                    {
+                        Title = o.Title,
+                        Description = o.Description,
+                        Requirements = o.Requirements!,
+                        EndDate = o.EndDate,
+                        SportTypeId = o.SportTypeId,
+                        uploadedMediaUrl = o.MediaUrl
+                    }).FirstOrDefaultAsync();
+                OpportunityDetailsFormDto!.isAlreadyApplied = isAlreadyApplied;
+                return OpportunityDetailsFormDto;
+
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        #region Application & Management Methods (The logic you missed)
+
+        public async Task<bool> ApplyForOpportunityAsync(Guid opportunityId, string userId)
+        {
+            try
+            {
+                var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(o => o.Id == opportunityId);
+
+                if (opportunity == null) return false;
+                if (!opportunity.IsActive || opportunity.EndDate < DateTime.UtcNow) return false;
+                if (opportunity.PublisherId == userId) return false;
+
+                var alreadyApplied = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
+                    .AnyAsync(a => a.OpportunityId == opportunityId && a.ApplicantId == userId);
+
+                if (alreadyApplied) return false;
+
+                var application = new OpportunityApplication
+                {
+                    OpportunityId = opportunityId,
+                    ApplicantId = userId,
+                    Status = "Pending",
+                    AppliedDate = DateTime.UtcNow
+                };
+
+                // تسجيل إن اليوزر ده عمل Apply، عشان جورس يرشحله فرص شبهها!
+                var log = new ActivityLog
+                {
+                    AppUserId = userId,
+                    ActionType = ActivityAction.Apply, // تأكدي إن Apply موجودة في الـ Enum
+                    EntityType = ActivityEntity.Opportunity,
+                    EntityId = opportunityId.ToString(),
+                    Timestamp = DateTime.UtcNow
+                };
+
+                await _unitOfWork.GetRepository<OpportunityApplication>().AddAsync(application);
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
+
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+                    await _recommendationService.SendFeedbackAsync(
+                        feedbackType: "Apply",
+                        userId: userId,
+                        itemId: opportunityId.ToString(),
+                        entityType: ActivityEntity.Opportunity,
+                        actionType: ActivityAction.Apply
+                    );
+                }
+
+                // CompleteAsync will hit the database
+              // var saved = await _unitOfWork.CompleteAsync() > 0;
+                if (isSaved)
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { opportunity.PublisherId }, // The Club/Publisher
+                        senderId: userId,                                          // The Player/Applicant
+                        title: "New Application",
+                        body: $"Someone applied for your opportunity: {opportunity.Title}",
+                        type: NotificationType.OpportunityApplied,
+                        relatedEntityId: opportunityId.ToString()
+                    );
+                }
+
+                return isSaved;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        public async Task<PagedResultDto<OpportunityApplicationDto>> GetOpportunityApplicantsAsync(Guid opportunityId, string? status, int pageNumber, int pageSize, string currentUserId)
+        {
+            try
+            {
+                var isOwner = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .AnyAsync(o => o.Id == opportunityId && o.PublisherId == currentUserId);
+
+                if (!isOwner) return new PagedResultDto<OpportunityApplicationDto>(); // Return empty or throw Unauthorized
+
+                var query = _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
+                    .AsNoTracking()
+                    .Where(ap => ap.OpportunityId == opportunityId);
+
+                // Filter by status (Accepted, Rejected, Pending) for the Figma tabs
+                if (!string.IsNullOrWhiteSpace(status))
+                    query = query.Where(ap => ap.Status == status);
+
+                else
+                    query = query.Where(ap => ap.Status == "Pending"); // Default to Pending if no status provided
+
+                var totalCount = await query.CountAsync();
+
+                var items = await query
+                    .OrderByDescending(ap => ap.AppliedDate)
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .Select(ap => new OpportunityApplicationDto
+                    {
+                        ApplicationId = ap.Id,
+                        ApplicantId = ap.ApplicantId,
+                        ApplicantName = ap.Applicant.Name.FirstName + " " + ap.Applicant.Name.SecondName,
+                        ProfilePictureUrl = ap.Applicant.ProfilePicture,
+                        Status = ap.Status,
+                        // Determine User Type dynamically
+                        ApplicantType = ap.Applicant.PlayerProfile != null ? "Player" :
+                                        ap.Applicant.CoachProfile != null ? "Coach" :
+                                        ap.Applicant.InstituteProfile != null ? "Institute" :
+                                        ap.Applicant.ScoutProfile != null ? "Scout" : "User"
+                    })
+                    .ToListAsync();
+                return new PagedResultDto<OpportunityApplicationDto>
+                {
+                    Items = items,
+                    TotalCount = totalCount,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize
+                };
+
+            }
+            catch (Exception)
+            {
+                return new PagedResultDto<OpportunityApplicationDto> { PageNumber = pageNumber, PageSize = pageSize };
+
+            }
+        }
+
+
+
+        public async Task<bool> UpdateApplicationStatusAsync(Guid applicationId, string status, string currentUserId)
+        {
+            try
+            {
+                var validStatuses = new[] { "Accepted", "Rejected", "Pending" };
+                var matchedStatus = validStatuses.FirstOrDefault(s => s.Equals(status, StringComparison.OrdinalIgnoreCase));
+                // 
+                if (matchedStatus == null) return false;
+                // 2. Fetch application with its Opportunity to verify ownership
+                var application = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
+                    .Include(ap => ap.Opportunity)
+                    .FirstOrDefaultAsync(ap => ap.Id == applicationId);
+
+                if (application == null) return false;
+
+                // 3. Security Check: Only the opportunity publisher can perform this action
+                if (application.Opportunity.PublisherId != currentUserId) return false;
+
+                // 4. Performance Check: If the status is the same, no need to update
+                if (application.Status == matchedStatus) return true;
+
+                // 5. Apply the change
+                application.Status = matchedStatus;
+                _unitOfWork.GetRepository<OpportunityApplication>().Update(application);
+
+                var saved = await _unitOfWork.CompleteAsync() > 0;
+                if (saved && (matchedStatus == "Accepted" || matchedStatus == "Rejected"))
+                {
+                    var notifType = matchedStatus == "Accepted" ? NotificationType.OpportunityAccepted : NotificationType.OpportunityRejected;
+                    var notifBody = matchedStatus == "Accepted"
+                        ? $"Your application for '{application.Opportunity.Title}' was Accepted!"
+                        : $"Your application for '{application.Opportunity.Title}' was Rejected.";
+
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { application.ApplicantId }, // Sends to the Player
+                        senderId: currentUserId,                                   // Sends from the Club
+                        title: $"Application {matchedStatus}",
+                        body: notifBody,
+                        type: notifType,
+                        relatedEntityId: application.OpportunityId.ToString()
+                    );
+                }
+
+                return saved;
+            }
+            catch (Exception)
+            {
+                // In a real app, log the exception here
+                return false;
+            }
+        }
+
+        public async Task<bool> UpdateOpportunityAsync(Guid id, OpportunityDetailsFormDto model, string currentUserId)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(model.Title)) return false;
+                if (model.SportTypeId <= 0 || model.SportTypeId > 5) return false;
+                if (model.EndDate <= DateTime.UtcNow) return false;
+
+                var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .FirstOrDefaultAsync(o => o.Id == id);
+
+                if (opportunity == null || opportunity.PublisherId != currentUserId) return false;
+                if (model.EndDate <= opportunity.CreatedAt) return false;
+
+                // 1. نجيب الرياضة عشان نحدث الـ Labels
+                var sport = await _unitOfWork.GetRepository<SportTypeEntity>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(s => s.Id == model.SportTypeId);
+
+                if (sport == null) return false;
+
+                var labelsList = new List<string> { "opportunity", $"{sport.Name.Replace(" ", "")}" };
+
+                if (model.MediaFile != null)
+                {
+                    if (model.MediaFile.ContentType.StartsWith("video/"))
+                    {
+                        opportunity.MediaUrl = await _cloudinaryService.UploadVideoAsync(model.MediaFile);
+                        labelsList.Add("Video");
+                    }
+                    else if (model.MediaFile.ContentType.StartsWith("image/"))
+                    {
+                        opportunity.MediaUrl = await _cloudinaryService.UploadImageAsync(model.MediaFile);
+                        labelsList.Add("Image");
+                    }
+                }
+                else if (!string.IsNullOrEmpty(model.uploadedMediaUrl))
+                {
+                    opportunity.MediaUrl = model.uploadedMediaUrl;
+                    labelsList.Add(opportunity.MediaUrl.Contains("video", StringComparison.OrdinalIgnoreCase) ? "Media_Video" : "Media_Image");
+                }
+                else if (!string.IsNullOrEmpty(opportunity.MediaUrl))
+                {
+                    // نحافظ على الـ Label القديم لو مفيش ميديا جديدة اترفعت
+                    labelsList.Add(opportunity.MediaUrl.Contains("video", StringComparison.OrdinalIgnoreCase) ? "Media_Video" : "Media_Image");
+                }
+                else
+                {
+                    labelsList.Add("TextOnly");
+                }
+
+                opportunity.Title = model.Title;
+                opportunity.Description = model.Description;
+                opportunity.Requirements = model.Requirements;
+                opportunity.EndDate = model.EndDate;
+                opportunity.SportTypeId = model.SportTypeId;
+                opportunity.GorseLabels = string.Join(",", labelsList); // تحديث الـ Labels
+
+                // 2. نسجل الـ Activity إن اليوزر عمل Edit
+                var log = new ActivityLog
+                {
+                    AppUserId = currentUserId,
+                    ActionType = ActivityAction.Edit,
+                    EntityType = ActivityEntity.Opportunity,
+                    EntityId = opportunity.Id.ToString(),
+                    Timestamp = DateTime.UtcNow
+                };
+
+                _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
+
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+                    await _recommendationService.SyncItemAsync(
+                        itemId: opportunity.Id.ToString(),
+                        categories: new List<string> { "opp" },
+                        labels: labelsList
+                    );
+                }
+
+                return isSaved;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        public async Task<bool> CreateOpportunityAsync(OpportunityDetailsFormDto model, string currentUserId)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(model.Title))
+                    return false;
+
+                if (model.SportTypeId <= 0 || model.SportTypeId > 5)
+                    return false;
+
+                if (model.EndDate <= DateTime.UtcNow)
+                    return false;
+
+                // 1. نجيب نوع الرياضة عشان الـ Labels
+                var sport = await _unitOfWork.GetRepository<SportTypeEntity>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(s => s.Id == model.SportTypeId);
+
+                if (sport == null) return false;
+
+                // 2. نجهز الـ Labels الأساسية
+                var labelsList = new List<string> { "opportunity", $"{sport.Name.Replace(" ", "")}" };
+
+                string? uploadedMediaUrl = null;
+
+                if (model.MediaFile != null)
+                {
+                    if (model.MediaFile.ContentType.StartsWith("video/"))
+                    {
+                        uploadedMediaUrl = await _cloudinaryService.UploadVideoAsync(model.MediaFile);
+                        labelsList.Add("Video");
+                    }
+                    else if (model.MediaFile.ContentType.StartsWith("image/"))
+                    {
+                        uploadedMediaUrl = await _cloudinaryService.UploadImageAsync(model.MediaFile);
+                        labelsList.Add("Image");
+                    }
+                }
+                else if (!string.IsNullOrEmpty(model.uploadedMediaUrl))
+                {
+                    uploadedMediaUrl = model.uploadedMediaUrl;
+                    // لو اليوزر باعت رابط جاهز، نحاول نعرف هو صورة ولا فيديو
+                    labelsList.Add(uploadedMediaUrl.Contains("video", StringComparison.OrdinalIgnoreCase) ? "Media_Video" : "Media_Image");
+                }
+                else
+                {
+                    labelsList.Add("TextOnly");
+                }
+
+                var opportunity = new Opportunity
+                {
+                    Id = Guid.NewGuid(),
+                    Title = model.Title.Trim(),
+                    Description = model.Description,
+                    Requirements = model.Requirements,
+                    EndDate = model.EndDate,
+                    SportTypeId = model.SportTypeId,
+                    MediaUrl = uploadedMediaUrl,
+                    PublisherId = currentUserId,
+                    CreatedAt = DateTime.UtcNow,
+                    IsActive = true,
+                    GorseLabels = string.Join(",", labelsList) // حفظ الـ Labels
+                };
+
+                // 3. نسجل الـ Activity إن اليوزر ده عمل كرييت لفرصة
+                var log = new ActivityLog
+                {
+                    AppUserId = currentUserId,
+                    ActionType = ActivityAction.Create,
+                    EntityType = ActivityEntity.Opportunity,
+                    EntityId = opportunity.Id.ToString(),
+                    Timestamp = DateTime.UtcNow
+                };
+
+                await _unitOfWork.GetRepository<Opportunity>().AddAsync(opportunity);
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(log);
+
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+                    await _recommendationService.SyncItemAsync(
+                        itemId: opportunity.Id.ToString(),
+                        categories: new List<string> { "opp" },
+                        labels: labelsList
+                    );
+                }
+                //var saved = await
+                //_unitOfWork.CompleteAsync() > 0;
+                if (isSaved)
+                {
+                    var followerIds = await _unitOfWork.GetRepository<UserFollower>().GetQueryable()
+                        .Where(f => f.TargetId == currentUserId)
+                        .Select(f => f.ObserverId)
+                        .ToListAsync();
+
+                    if (followerIds.Any())
+                    {
+                        await _notificationService.SendNotificationAsync(
+                            receiverIds: followerIds,
+                            senderId: currentUserId,
+                            title: "New Opportunity Alert",
+                            body: $"Published a new opportunity: {opportunity.Title}",
+                            type: NotificationType.OpportunityNew,
+                            relatedEntityId: opportunity.Id.ToString()
+                        );
+                    }
+                }
+                return isSaved;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        public async Task<bool> DeleteOpportunityAsync(Guid opportunityId, string currentUserId)
+        {
+            try
+            {
+                // 1. Verify ownership and existence
+                var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .FirstOrDefaultAsync(o => o.Id == opportunityId);
+
+                if (opportunity == null || opportunity.PublisherId != currentUserId)
+                    return false;
+
+                // 2. Cascade Soft Delete: Mark all related applications as deleted
+                // This prevents "Ghost Applications" from appearing in player feeds
+                var applications = await _unitOfWork.GetRepository<OpportunityApplication>().GetQueryable()
+                    .Where(ap => ap.OpportunityId == opportunityId)
+                    .ToListAsync();
+
+                foreach (var app in applications)
+                {
+                    app.IsDeleted = true;
+                    _unitOfWork.GetRepository<OpportunityApplication>().Update(app);
+                }
+
+                // 3. Mark the opportunity itself as deleted
+                opportunity.IsDeleted = true;
+                _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
+
+                // 4. Save all changes in a single database transaction
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                if (isSaved)
+                {
+
+                    var labels = opportunity.GorseLabels?.Split(',').ToList() ?? new List<string>();
+
+                    await _recommendationService.SyncItemAsync(
+                        itemId: opportunity.Id.ToString(),
+                        categories: new List<string> { "opp" },
+                        labels: labels,
+                        isHidden: true
+                    );
+                }
+
+                return isSaved;
+            }
+            catch (Exception)
+            {
+                // Log exception if logging service is available
+                return false;
+            }
+        }
+
+
+        /// <summary>
+        /// Gets active opportunities published by a specific user.
+        /// </summary>
+        public async Task<PagedResultDto<OpportunityReadDto>> GetTargetOpportunitiesAsync(string targetId, int pageNumber, int pageSize)
+        {
+            var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                 .AsNoTracking()
+                 .Where(o => o.PublisherId == targetId && o.IsActive);
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderByDescending(o => o.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(o => new OpportunityReadDto
+                {
+                    Id = o.Id,
+                    Title = o.Title,
+                    MediaUrl = o.MediaUrl,
+                    PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                    CreatedAt = o.CreatedAt,
+                    IsOwner = false // This is for viewing another user's profile
+                })
+                .ToListAsync();
+            return new PagedResultDto<OpportunityReadDto> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
+        }
+        public async Task<PagedResultDto<OpportunityReadDto>> GetPublisherActiveOpportunitiesAsync(string userId, int pageNumber, int pageSize)
+        {
+            return await GetPublisherOpportunitiesByStatusAsync(userId, true, pageNumber, pageSize);
+        }
+
+        /// <summary>
+        /// Gets inactive (paused) opportunities published by a specific user.
+        /// </summary>
+        public async Task<PagedResultDto<OpportunityReadDto>> GetPublisherInactiveOpportunitiesAsync(string userId, int pageNumber, int pageSize)
+        {
+            return await GetPublisherOpportunitiesByStatusAsync(userId, false, pageNumber, pageSize);
+        }
+
+        /// <summary>
+        /// Shared logic for publisher dashboard queries to maintain DRY principle.
+        /// </summary>
+        private async Task<PagedResultDto<OpportunityReadDto>> GetPublisherOpportunitiesByStatusAsync(string userId, bool isActive, int pageNumber, int pageSize)
+        {
+            try
+            {
+                var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .AsNoTracking()
+                    .Where(o => o.PublisherId == userId && o.IsActive == isActive);
+
+                var totalCount = await query.CountAsync();
+
+                var items = await query
+                    .OrderByDescending(o => o.CreatedAt)
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .Select(o => new OpportunityReadDto
+                    {
+                        Id = o.Id,
+                        Title = o.Title,
+                        MediaUrl = o.MediaUrl,
+                        PublisherName = o.Publisher.Name.FirstName + " " + o.Publisher.Name.SecondName,
+                        CreatedAt = o.CreatedAt,
+                        IsOwner = true // Since this is the publisher's dashboard
+                    })
+                    .ToListAsync();
+
+                return new PagedResultDto<OpportunityReadDto> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
+            }
+            catch { return new PagedResultDto<OpportunityReadDto> { PageNumber = pageNumber, PageSize = pageSize }; }
+        }
+
+        #endregion
+
+
+
+    }
+}

@@ -1,5 +1,11 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using SportsInDAL.Data.Entities.Achievements;
+using SportsInDAL.Data.Entities.Advertisements;
+using SportsInDAL.Data.Entities.Chat;
+using SportsInDAL.Data.Entities.chatbot;
+using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Posts;
 
 namespace SportsInDAL.Data.Entities
 {
@@ -15,10 +21,48 @@ namespace SportsInDAL.Data.Entities
         public virtual Institute? InstituteProfile { get; set; }
         public string? ProfilePicture { get; set; }
         public bool IsAgree { get; set; }
+        public string? Bio { get; set; }
 
-        // --- ★★★ الإضافات الجديدة ---
+        // New adds
         public string? PasswordResetCode { get; set; }
         public DateTime? ResetCodeExpiry { get; set; }
 
+        // Posts
+        public virtual ICollection<Post> Posts { get; set; } = new HashSet<Post>();
+        public virtual ICollection<UserPostProgress> PostProgresses { get; set; } = new HashSet<UserPostProgress>();
+
+        // Achievements
+        public virtual ICollection<Achievement> Achievements { get; set; } = new HashSet<Achievement>();
+
+        // Courses
+        public virtual ICollection<Enrollment> EnrolledCourses { get; set; } = new HashSet<Enrollment>();
+        public virtual ICollection<Course> CreatedCourses { get; set; } = new HashSet<Course>();
+
+        //Chat
+        // --- NEW: Presence Tracking Fields ---
+        // This handles the "Online/Offline" green dot in Screen 1 & 2
+        public bool IsOnline { get; set; } = false;
+        public DateTime LastSeen { get; set; } = DateTime.UtcNow;
+
+        // Navigation for messages to handle counts and history
+        public virtual ICollection<Message> SentMessages { get; set; } = new List<Message>();
+        public virtual ICollection<Message> ReceivedMessages { get; set; } = new List<Message>();
+        #region Chatbot Relation
+        public virtual ICollection<ChatSession> AiChatSessions { get; set; } = new HashSet<ChatSession>();
+
+        #endregion
+
+        #region Video Analysis
+
+        public ICollection<PlayerDrillAnalysis> PlayerAnalyses { get; set; } = new List<PlayerDrillAnalysis>();
+
+        public ICollection<DrillAnalysis> GoalkeeperAnalyses { get; set; } = new List<DrillAnalysis>();
+        public ICollection<DribblingDrillAnalysis> DribblingDrillAnalysis { get; set; } = new List<DribblingDrillAnalysis>();
+        #endregion
+
+
+        // Advertisements
+        public virtual ICollection<Advertisement> Advertisements { get; set; } = new HashSet<Advertisement>();
+        public virtual ICollection<UserAdProgress> AdProgresses { get; set; } = new HashSet<UserAdProgress>();
     }
 }

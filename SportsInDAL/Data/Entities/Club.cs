@@ -1,6 +1,4 @@
-﻿using SportsInDAL.Data.Entities.Enums;
-
-namespace SportsInDAL.Data.Entities
+﻿namespace SportsInDAL.Data.Entities
 {
     public class Club
     {
@@ -9,5 +7,8 @@ namespace SportsInDAL.Data.Entities
         public AppUser ApplicationUser { get; set; } = null!;
         public string AppUserId { get; set; } = null!;
         public virtual ICollection<ClubSportType> ClubSportTypes { get; set; } = new HashSet<ClubSportType>();
+        #region Recommendation
+        public string? GorseLabels { get; set; }
+        #endregion
     }
 }
