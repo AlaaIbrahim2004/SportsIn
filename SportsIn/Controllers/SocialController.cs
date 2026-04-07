@@ -101,5 +101,37 @@ namespace SportsInPL.Controllers
 
             return Ok(requests);
         }
+
+
+        [HttpGet("{userId}/followers")]
+        public async Task<IActionResult> GetFollowers(string userId, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(currentUserId)) return Unauthorized();
+
+            var result = await _socialService.GetFollowersAsync(userId, currentUserId, pageNumber, pageSize);
+            return Ok(result);
+        }
+
+        [HttpGet("{userId}/following")]
+        public async Task<IActionResult> GetFollowing(string userId, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(currentUserId)) return Unauthorized();
+
+            var result = await _socialService.GetFollowingAsync(userId, currentUserId, pageNumber, pageSize);
+            return Ok(result);
+        }
+
+        [HttpGet("{userId}/connections")]
+        public async Task<IActionResult> GetConnections(string userId, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(currentUserId)) return Unauthorized();
+
+            var result = await _socialService.GetConnectionsAsync(userId, currentUserId, pageNumber, pageSize);
+            return Ok(result);
+        }
     }
 }
+    
