@@ -12,6 +12,7 @@ using SportsInBLL.Interfaces;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Enums;
 
 namespace SportsInBLL.Services
 {
