@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SportsIn - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { DEFAULT: '#deff9a', dark: '#c5f065' },
+                        dark: { bg: '#121212', card: '#1e1e1e', border: '#2d2d2d' }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-dark-bg text-gray-200 font-sans antialiased flex h-screen overflow-hidden">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-dark-card border-r border-dark-border flex flex-col hidden md:flex">
+        
+        <!-- 🌟 منطقة اللوجو (اللمسة السحرية للفرد) 🌟 -->
+        <div class="h-24 w-full flex items-center justify-center border-b border-dark-border py-4">
+            <!-- استخدام w-10/12 يضمن إن اللوجو ياخد 83% من العرض ويكون كبير وواضح -->
+            <img src="logo.png" alt="SportsIn Logo" class="w-10/12 h-full object-contain">
+        </div>
+        
+        <nav class="flex-1 px-4 py-6 space-y-2">
+            <a href="#" class="flex items-center px-4 py-3 bg-brand/10 text-brand rounded-lg transition-colors">
+                <i class="fa-solid fa-chart-pie w-6"></i>
+                <span class="font-medium ml-3">Overview</span>
+            </a>
+            <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
+                <i class="fa-solid fa-users w-6"></i>
+                <span class="font-medium ml-3">Users Management</span>
+            </a>
+            <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
+                <i class="fa-solid fa-layer-group w-6"></i>
+                <span class="font-medium ml-3">Content Moderation</span>
+            </a>
+            <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
+                <i class="fa-solid fa-wallet w-6"></i>
+                <span class="font-medium ml-3">Finances & Payouts</span>
+            </a>
+            <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
+                <i class="fa-solid fa-bullhorn w-6"></i>
+                <span class="font-medium ml-3">Global Broadcaster</span>
+            </a>
+        </nav>
+        
+        <div class="p-4 border-t border-dark-border">
+            <button onclick="logout()" class="flex items-center text-gray-400 hover:text-red-400 transition-colors w-full px-4 py-2">
+                <i class="fa-solid fa-sign-out-alt w-6"></i>
+                <span class="ml-3">Logout</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col h-screen overflow-y-auto">
+        
+        <!-- 🌟 Top Header (تم تحديثه ليكون Premium) 🌟 -->
+        <header class="h-24 bg-dark-card border-b border-dark-border flex items-center justify-between px-8 sticky top-0 z-10">
+            <div>
+                <h2 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 tracking-tight">Executive Dashboard</h2>
+                <div class="flex items-center mt-2">
+                    <!-- نقطة بتنور وتطفي زي السيرفرات الحقيقية -->
+                    <span class="relative flex h-2.5 w-2.5 mr-2">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand"></span>
+                    </span>
+                    <span class="text-sm text-gray-400 font-medium">System Online & Syncing</span>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="w-12 h-12 rounded-full bg-dark-bg border border-dark-border flex items-center justify-center text-gray-400 hover:text-brand hover:border-brand transition-all cursor-pointer shadow-sm" title="Admin Profile">
+                    <i class="fa-solid fa-user-shield text-lg"></i>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dashboard Widgets -->
+        <div class="p-8 space-y-8">
+
+            <!-- 6 KPI Cards Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Card: Total Users -->
+                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
+                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
+                        <i class="fa-solid fa-users text-9xl"></i>
+                    </div>
+                    <p class="text-gray-400 text-sm font-medium mb-1">Total Users</p>
+                    <h3 id="val-users" class="text-3xl font-bold text-white">--</h3>
+                    <p class="text-brand text-xs mt-2"><i class="fa-solid fa-globe mr-1"></i> Active across platform</p>
+                </div>
+
+                <!-- Card: Total Revenue -->
+                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
+                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
+                        <i class="fa-solid fa-wallet text-9xl"></i>
+                    </div>
+                    <p class="text-gray-400 text-sm font-medium mb-1">Platform Revenue</p>
+                    <h3 id="val-revenue" class="text-3xl font-bold text-white">EGP --</h3>
+                    <p class="text-brand text-xs mt-2"><i class="fa-solid fa-chart-line mr-1"></i> Completed Transactions</p>
+                </div>
+
+                <!-- Card: Active Opportunities -->
+                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
+                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
+                        <i class="fa-solid fa-futbol text-9xl"></i>
+                    </div>
+                    <p class="text-gray-400 text-sm font-medium mb-1">Active Opportunities</p>
+                    <h3 id="val-opps" class="text-3xl font-bold text-white">--</h3>
+                    <p class="text-gray-500 text-xs mt-2">Currently seeking applicants</p>
+                </div>
+
+                <!-- Card: Published Courses -->
+                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
+                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
+                        <i class="fa-solid fa-graduation-cap text-9xl"></i>
+                    </div>
+                    <p class="text-gray-400 text-sm font-medium mb-1">Published Courses</p>
+                    <h3 id="val-courses" class="text-3xl font-bold text-white">--</h3>
+                    <p class="text-gray-500 text-xs mt-2">Available for enrollment</p>
+                </div>
+
+                <!-- Card: Active Ads -->
+                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
+                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
+                        <i class="fa-solid fa-bullhorn text-9xl"></i>
+                    </div>
+                    <p class="text-gray-400 text-sm font-medium mb-1">Active Advertisements</p>
+                    <h3 id="val-ads" class="text-3xl font-bold text-white">--</h3>
+                    <p class="text-brand text-xs mt-2"><i class="fa-solid fa-bolt mr-1"></i> Sponsored content</p>
+                </div>
+
+                <!-- Card: Total Posts -->
+                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
+                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
+                        <i class="fa-solid fa-comments text-9xl"></i>
+                    </div>
+                    <p class="text-gray-400 text-sm font-medium mb-1">Community Posts</p>
+                    <h3 id="val-posts" class="text-3xl font-bold text-white">--</h3>
+                    <p class="text-gray-500 text-xs mt-2">Overall engagement</p>
+                </div>
+            </div>
+
+            <!-- Charts & Actions Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                
+                <!-- Market Balance Doughnut Chart -->
+                <div class="bg-dark-card border border-dark-border rounded-xl p-6 flex flex-col items-center shadow-sm">
+                    <h3 class="text-lg font-semibold text-white mb-4 w-full text-left">Ecosystem Distribution</h3>
+                    <div class="w-full flex-1 flex justify-center items-center relative min-h-[250px] max-h-[300px]">
+                        <canvas id="marketBalanceChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- 🌟 Pending Actions 🌟 -->
+                <div class="bg-dark-card border border-dark-border rounded-xl p-6 flex flex-col shadow-sm">
+                    <h3 class="text-lg font-semibold text-white mb-2">Pending Actions & Tasks</h3>
+                    <p class="text-sm text-gray-400 mb-6">Quick links for items requiring administrator attention.</p>
+                    
+                    <div class="space-y-4 flex-1">
+                        <!-- Action 1: System Alerts -->
+                        <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
+                            <div class="flex items-center text-gray-400">
+                                <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
+                                    <i class="fa-solid fa-bell text-gray-500"></i>
+                                </div>
+                                <span class="font-medium">System Alerts</span>
+                            </div>
+                            <span class="bg-dark-border text-gray-500 py-1 px-3 rounded-full text-xs font-bold shadow-sm">Coming Soon</span>
+                        </div>
+
+                        <!-- Action 2: Coach Verifications -->
+                        <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
+                            <div class="flex items-center text-gray-400">
+                                <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
+                                    <i class="fa-solid fa-certificate text-gray-500"></i>
+                                </div>
+                                <span class="font-medium">Coach Verifications</span>
+                            </div>
+                            <span class="bg-dark-border text-gray-500 py-1 px-3 rounded-full text-xs font-bold shadow-sm">Coming Soon</span>
+                        </div>
+
+                        <!-- Action 3: Payout Requests -->
+                        <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
+                            <div class="flex items-center text-gray-400">
+                                <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
+                                    <i class="fa-solid fa-money-bill-transfer text-gray-500"></i>
+                                </div>
+                                <span class="font-medium">Payout Requests</span>
+                            </div>
+                            <span class="bg-dark-border text-gray-500 py-1 px-3 rounded-full text-xs font-bold shadow-sm">Coming Soon</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Production JavaScript Logic -->
+    <script>
+        let marketBalanceChart;
+
+        // Initialize Doughnut Chart (5 Categories)
+        function initCharts() {
+            const ctxPie = document.getElementById('marketBalanceChart').getContext('2d');
+            marketBalanceChart = new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Players', 'Clubs', 'Institutes', 'Coaches', 'Scouts'],
+                    datasets: [{
+                        data: [0, 0, 0, 0, 0], 
+                        backgroundColor: ['#deff9a', '#0ea5e9', '#ffffff', '#888888', '#444444'],
+                        borderWidth: 0, // إزالة الحواف البيضاء حول الدائرة لشكل أنظف
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#ccc', padding: 20, font: { family: 'sans-serif' } } }
+                    },
+                    cutout: '75%' // تكبير الفراغ الداخلي ليكون أشيك
+                }
+            });
+        }
+
+        // Fetch Live Data only for KPIs
+        async function fetchKpis() {
+            const token = localStorage.getItem('adminToken');
+            
+            if(!token) {
+                window.location.href = "login.html";
+                return;
+            }
+
+            const apiUrl = "/api/Admin/dashboard/kpis";
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if(!response.ok) {
+                    if(response.status === 401 || response.status === 403) {
+                        localStorage.removeItem('adminToken');
+                        window.location.href = "login.html";
+                    }
+                    throw new Error(`HTTP Error ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Update Cards
+                document.getElementById("val-users").innerText = data.totalUsers || 0;
+                document.getElementById("val-revenue").innerText = "EGP " + (data.totalPlatformRevenue || 0);
+                document.getElementById("val-opps").innerText = data.activeOpportunities || 0;
+                document.getElementById("val-courses").innerText = data.totalCourses || 0;
+                document.getElementById("val-ads").innerText = data.activeAds || 0;
+                document.getElementById("val-posts").innerText = data.totalPosts || 0;
+
+                // Update Chart
+                marketBalanceChart.data.datasets[0].data = [
+                    data.totalPlayers || 0, 
+                    data.totalClubs || 0, 
+                    data.totalInstitutes || 0,
+                    data.totalCoaches || 0,
+                    data.totalScouts || 0
+                ];
+                marketBalanceChart.update(); 
+
+            } catch (error) {
+                console.error("Dashboard Sync Error: ", error);
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('adminToken');
+            window.location.href = "login.html";
+        }
+
+        window.onload = () => {
+            initCharts();
+            
+            if(localStorage.getItem('adminToken')) {
+                fetchKpis();
+            } else {
+                window.location.href = "login.html";
+            }
+        };
+    </script>
+</body>
+</html>

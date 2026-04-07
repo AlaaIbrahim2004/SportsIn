@@ -11,10 +11,8 @@ namespace SportsInBLL.DTOs.Courses
 
         public string? Description { get; set; }
 
-        [Required(ErrorMessage = "Video file is required.")]
-        public IFormFile VideoFile { get; set; } = null!;
+        public IFormFile? VideoFile { get; set; }
 
-        [Required]
         public double Duration { get; set; }
 
         [Range(0, int.MaxValue)]

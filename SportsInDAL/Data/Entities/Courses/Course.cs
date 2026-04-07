@@ -13,6 +13,8 @@
         public virtual ICollection<Lesson> Lessons { get; set; } = new HashSet<Lesson>();
         public virtual ICollection<Enrollment> Enrollments { get; set; } = new HashSet<Enrollment>();
         public virtual SportTypeEntity SportType { get; set; } = null!;
-
+        #region Recommendation
+        public string? GorseLabels { get; set; }
+        #endregion
     }
 }

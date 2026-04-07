@@ -6,6 +6,7 @@ using SportsInBLL.DTOs.Achievements;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Achievements;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Repositories;
 

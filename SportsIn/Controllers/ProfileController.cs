@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SportsInBLL.DTOs.Profile_DTOs;
 using SportsInBLL.Interfaces;
@@ -41,7 +40,7 @@ namespace SportsInPL.Controllers
         [HttpPut("Update")]
         public async Task<IActionResult> UpdateProfile([FromForm] UserProfileDto model)
         {
-           
+
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
             var success = await _profileService.UpdateProfileAsync(userId, model);
@@ -54,5 +53,21 @@ namespace SportsInPL.Controllers
             return BadRequest(new { message = "Failed to update profile. Please check your data or role." });
         }
 
+        #region Recommendation
+        [HttpGet("feed")]
+        [Authorize]
+        public async Task<ActionResult<List<UserProfileDto>>> GetProfileFeed([FromQuery] int count = 10)
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(currentUserId))
+                return Unauthorized(new { Message = "User not found." });
+
+
+            var profiles = await _profileService.GetRecommendedProfilesFeedAsync(currentUserId, "profile", count);
+
+            return Ok(profiles);
+        }
+        #endregion
     }
 }
