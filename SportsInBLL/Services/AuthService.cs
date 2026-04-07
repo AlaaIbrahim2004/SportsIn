@@ -37,231 +37,300 @@ namespace SportsInBLL.Services
             _emailSender = emailSender;
         }
 
-        // --- 1. فانكشن اللاعب ---
+        // =================================================================================
+        // 1. PLAYER REGISTRATION
+        // =================================================================================
         public async Task<AuthResponseDto> RegisterPlayerAsync(PlayerRegisterDto model)
         {
+            // 1. Check if user already exists
             var userExists = await _userManager.FindByEmailAsync(model.Email);
             if (userExists != null)
                 return AuthResponseDto.Failure("User with this email already exists.");
 
-            var user = new AppUser
+            // 2. Begin Database Transaction to ensure atomicity (User + Profile + Role)
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
-                Email = model.Email,
-                UserName = model.Email, // مهم للوجين
-                Location = model.Location,
-                Gender = model.Gender,
-                IsAgree=model.IsAgree 
-            };
+                // Create base Identity User
+                var user = new AppUser
+                {
+                    Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
+                    Email = model.Email,
+                    UserName = model.Email,
+                    Location = model.Location,
+                    Gender = model.Gender,
+                    IsAgree = model.IsAgree,
+                    ProfilePicture = model.ProfilePictureUrl // 
+                };
 
-            var result = await _userManager.CreateAsync(user, model.Password);
-            if (!result.Succeeded)
-                return AuthResponseDto.FromIdentityResult(result, null);
+                var result = await _userManager.CreateAsync(user, model.Password);
+                if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null!);
 
-            var playerProfile = new Player
+                // Create Player specific profile
+                var playerProfile = new Player
+                {
+                    AppUserId = user.Id,
+                    Height = model.Height,
+                    Weight = model.Weight,
+                    SportType = model.SportName,
+                    Age = model.Age,
+                    Position = model.Position,
+                    Club = model.Club
+                };
+
+                _context.Players.Add(playerProfile);
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Player);
+
+                await _context.SaveChangesAsync();
+
+                // Commit transaction if all steps succeeded
+                await transaction.CommitAsync();
+
+                return AuthResponseDto.Success("Player registered successfully! Please login.");
+            }
+            catch (Exception ex)
             {
-                AppUserId = user.Id, // الربط باليوزر
-                Height = model.Height,
-                Weight = model.Weight,
-                SportType = model.SportName, // لاحظ تطابق الأسماء
-                Age = model.Age,
-                Position = model.Position,
-                Club = model.Club
-            };
-            _context.Players.Add(playerProfile);
-
-            await _userManager.AddToRoleAsync(user, SeedData.Roles.Player);
-
-            await _context.SaveChangesAsync(); // الحفظ النهائي
-            return AuthResponseDto.FromIdentityResult(result, "Player registered successfully! Please login.");
+                // Transaction is automatically rolled back on exception
+                return AuthResponseDto.Failure($"An error occurred during registration: {ex.Message}");
+            }
         }
 
-        // --- 2. فانكشن المدرب ---
+
+        // =================================================================================
+        // 2. COACH REGISTRATION
+        // =================================================================================
         public async Task<AuthResponseDto> RegisterCoachAsync(CoachRegisterDto model)
         {
-
             var userExists = await _userManager.FindByEmailAsync(model.Email);
-            if (userExists != null)
-                return AuthResponseDto.Failure("User with this email already exists.");
+            if (userExists != null) return AuthResponseDto.Failure("User with this email already exists.");
 
-            var user = new AppUser
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
-                Email = model.Email,
-                UserName = model.Email,
-                Location = model.Location,
-                Gender = model.Gender,
-                IsAgree = model.IsAgree
-            };
-            var result = await _userManager.CreateAsync(user, model.Password);
-            if (!result.Succeeded)
-                return AuthResponseDto.FromIdentityResult(result, null);
+                var user = new AppUser
+                {
+                    Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
+                    Email = model.Email,
+                    UserName = model.Email,
+                    Location = model.Location,
+                    Gender = model.Gender,
+                    IsAgree = model.IsAgree,
+                    ProfilePicture = model.ProfilePictureUrl   
+                };
 
-            var coachProfile = new Coach
+                var result = await _userManager.CreateAsync(user, model.Password);
+                if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null!);
+
+                var coachProfile = new Coach
+                {
+                    AppUserId = user.Id,
+                    Experience_Years = model.YearsOfExperience,
+                    SportType = model.SportName,
+                    //Specialist = model.Specialist,
+                    Club = model.Club
+                };
+
+                _context.Coaches.Add(coachProfile);
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Coach);
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return AuthResponseDto.Success("Coach registered successfully! Please login.");
+            }
+            catch (Exception ex)
             {
-                AppUserId = user.Id,
-                Experience_Years = model.YearsOfExperience,
-                SportType = model.SportName,
-                Club = model.Club
-            };
-
-            _context.Coaches.Add(coachProfile);
-            await _userManager.AddToRoleAsync(user, SeedData.Roles.Coach);
-
-            await _context.SaveChangesAsync();
-            return AuthResponseDto.FromIdentityResult(result, "Coach registered successfully! Please login.");
+                return AuthResponseDto.Failure($"Registration failed: {ex.Message}");
+            }
         }
 
-        // --- 3. فانكشن السكوت ---
+
+        // =================================================================================
+        // 3. SCOUT REGISTRATION
+        // =================================================================================
         public async Task<AuthResponseDto> RegisterScoutAsync(ScoutRegisterDto model)
         {
-
             var userExists = await _userManager.FindByEmailAsync(model.Email);
-            if (userExists != null)
-                return AuthResponseDto.Failure("User with this email already exists.");
+            if (userExists != null) return AuthResponseDto.Failure("User with this email already exists.");
 
-            var user = new AppUser
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
-                Email = model.Email,
-                UserName = model.Email,
-                Location = model.Location,
-                Gender = model.Gender,
-                IsAgree = model.IsAgree
-            };
+                var user = new AppUser
+                {
+                    Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
+                    Email = model.Email,
+                    UserName = model.Email,
+                    Location = model.Location,
+                    Gender = model.Gender,
+                    IsAgree = model.IsAgree,
+                    ProfilePicture = model.ProfilePictureUrl 
+                };
 
-            var result = await _userManager.CreateAsync(user, model.Password);
-            if (!result.Succeeded)
-                return AuthResponseDto.FromIdentityResult(result, null);
+                var result = await _userManager.CreateAsync(user, model.Password);
+                if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null!);
 
-            var scoutProfile = new Scout
+                var scoutProfile = new Scout
+                {
+                    AppUserId = user.Id,
+                    Experience_Years = model.YearsOfExperience,
+                    SportType = model.SportName,
+                   // NumberOfPlayer = model.NumberOfPlayer
+                };
+
+                _context.Scouts.Add(scoutProfile);
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Scout);
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return AuthResponseDto.Success("Scout registered successfully! Please login.");
+            }
+            catch (Exception ex)
             {
-                AppUserId = user.Id,
-                Experience_Years = model.YearsOfExperience, // تأكد إن الاسم ده في Entity مظبوط
-                SportType = model.SportName
-            };
-            _context.Scouts.Add(scoutProfile);
-            await _userManager.AddToRoleAsync(user, SeedData.Roles.Scout);
-
-            await _context.SaveChangesAsync();
-            return AuthResponseDto.FromIdentityResult(result, "Scout registered successfully! Please login.");
+                return AuthResponseDto.Failure($"Registration failed: {ex.Message}");
+            }
         }
 
-        // --- 4. فانكشن النادي ---
+
+        // =================================================================================
+        // 4. CLUB REGISTRATION
+        // =================================================================================
         public async Task<AuthResponseDto> RegisterClubAsync(ClubRegisterDto model)
         {
-
             var userExists = await _userManager.FindByEmailAsync(model.Email);
-            if (userExists != null)
-                return AuthResponseDto.Failure("User with this email already exists.");
+            if (userExists != null) return AuthResponseDto.Failure("User with this email already exists.");
 
-            // نتأكد إن IDs الرياضات موجودة
-            var existingSportTypeIds = await _context.SportTypes
-                                          .Where(s => model.SportTypeIds.Contains(s.Id))
-                                          .Select(s => s.Id)
-                                          .ToListAsync();
-            if (existingSportTypeIds.Count != model.SportTypeIds.Distinct().Count())
-            {
-                var missingIds = model.SportTypeIds.Distinct().Except(existingSportTypeIds);
-                return AuthResponseDto.Failure($"Invalid SportType IDs provided: {string.Join(", ", missingIds)}");
-            }
+            if (model.SportTypeIds == null || !model.SportTypeIds.Any())
+                return AuthResponseDto.Failure("At least one sport type must be selected.");
 
-            var user = new AppUser
-            {
-                Name = new Name { FirstName = model.ClubName, SecondName = "" }, // اسم النادي في FirstName
-                Email = model.Email,
-                UserName = model.Email,
-                Location = model.Location,
-                IsAgree = model.IsAgree
-            };
-            var result = await _userManager.CreateAsync(user, model.Password);
-            if (!result.Succeeded)
-                return AuthResponseDto.FromIdentityResult(result, null);
+            var invalidSports = model.SportTypeIds.Where(id => !Enum.IsDefined(typeof(SportType), id)).ToList();
+            if (invalidSports.Any())
+                return AuthResponseDto.Failure($"Invalid Sport Type IDs provided. Allowed sports are 1 to 5.");
 
-            var clubProfile = new Club
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                AppUserId = user.Id,
-                Foundation_Date = DateOnly.FromDateTime(model.FoundationDate)
-                // مش هنضيف الرياضات هنا
-            };
-
-            // نضيف الرياضات في الجدول الوسيط
-            foreach (var sportTypeId in model.SportTypeIds.Distinct())
-            {
-                clubProfile.ClubSportTypes.Add(new ClubSportType
+                var user = new AppUser
                 {
-                    SportTypeId = sportTypeId
-                    // ClubId هيتملى لوحده
-                });
+                    Name = new Name { FirstName = model.ClubName, SecondName = "" },
+                    Email = model.Email,
+                    UserName = model.Email,
+                    Location = model.Location,
+                    IsAgree = model.IsAgree,
+                    ProfilePicture = model.ProfilePictureUrl 
+                };
+
+                var result = await _userManager.CreateAsync(user, model.Password);
+                if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null!);
+
+                var clubProfile = new Club
+                {
+                    AppUserId = user.Id,
+                    Foundation_Date = DateOnly.FromDateTime(model.FoundationDate)
+                };
+
+                foreach (var sportTypeId in model.SportTypeIds.Distinct())
+                {
+                    clubProfile.ClubSportTypes.Add(new ClubSportType
+                    {
+                        SportTypeId = sportTypeId
+                    });
+                }
+
+                _context.Clubs.Add(clubProfile);
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Club);
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return AuthResponseDto.Success("Club registered successfully! Please login.");
             }
-
-            _context.Clubs.Add(clubProfile);
-            await _userManager.AddToRoleAsync(user, SeedData.Roles.Club);
-
-            await _context.SaveChangesAsync();
-            return AuthResponseDto.FromIdentityResult(result, "Club registered successfully! Please login.");
+            catch (Exception ex)
+            {
+                return AuthResponseDto.Failure($"Registration failed: {ex.Message}");
+            }
         }
 
-        // --- 5. فانكشن المؤسسة ---
+        // =================================================================================
+        // 5. INSTITUTE REGISTRATION
+        // =================================================================================
         public async Task<AuthResponseDto> RegisterInstituteAsync(InstituteRegisterDto model)
         {
             var userExists = await _userManager.FindByEmailAsync(model.Email);
-            if (userExists != null)
-                return AuthResponseDto.Failure("User with this email already exists.");
+            if (userExists != null) return AuthResponseDto.Failure("User with this email already exists.");
 
-            var user = new AppUser
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                Name = new Name { FirstName = model.InstituteName, SecondName = "" },
-                Email = model.Email,
-                UserName = model.Email,
-                Location = model.Location,
-                IsAgree = model.IsAgree
-            };
-            var result = await _userManager.CreateAsync(user, model.Password);
-            if (!result.Succeeded)
-                return AuthResponseDto.FromIdentityResult(result, null);
+                var user = new AppUser
+                {
+                    Name = new Name { FirstName = model.InstituteName, SecondName = "" },
+                    Email = model.Email,
+                    UserName = model.Email,
+                    Location = model.Location,
+                    IsAgree = model.IsAgree,
+                    ProfilePicture = model.ProfilePictureUrl 
+                };
 
-            var instituteProfile = new Institute
+                var result = await _userManager.CreateAsync(user, model.Password);
+                if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null!);
+
+                var instituteProfile = new Institute
+                {
+                    AppUserId = user.Id,
+                    Industry = model.Industry
+                };
+
+                _context.Institutes.Add(instituteProfile);
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Institute);
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return AuthResponseDto.Success("Institute registered successfully! Please login.");
+            }
+            catch (Exception ex)
             {
-                AppUserId = user.Id,
-                Industry = model.Industry
-                // SportType مش موجودة في DTO المؤسسة
-            };
-            _context.Institutes.Add(instituteProfile);
-            await _userManager.AddToRoleAsync(user, SeedData.Roles.Institute);
-
-            await _context.SaveChangesAsync();
-            return AuthResponseDto.FromIdentityResult(result, "Institute registered successfully! Please login.");
+                return AuthResponseDto.Failure($"Registration failed: {ex.Message}");
+            }
         }
 
-        // --- 6. فانكشن الآخرين (اليوزر العادي) ---
+        // =================================================================================
+        // 6. OTHER USER (GUEST/FAN) REGISTRATION
+        // =================================================================================
         public async Task<AuthResponseDto> RegisterOtherAsync(OtherRegisterDto model)
         {
             var userExists = await _userManager.FindByEmailAsync(model.Email);
-            if (userExists != null)
-                return AuthResponseDto.Failure("User with this email already exists.");
+            if (userExists != null) return AuthResponseDto.Failure("User with this email already exists.");
 
-            var user = new AppUser
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
-                Email = model.Email,
-                UserName = model.Email,
-                Location = model.Location,
-                Gender = model.Gender,
-                IsAgree = model.IsAgree
-            };
+                var user = new AppUser
+                {
+                    Name = new Name { FirstName = model.FirstName, SecondName = model.LastName },
+                    Email = model.Email,
+                    UserName = model.Email,
+                    Location = model.Location,
+                    Gender = model.Gender,
+                    IsAgree = model.IsAgree,
+                    ProfilePicture = model.ProfilePictureUrl   
+                };
 
-            var result = await _userManager.CreateAsync(user, model.Password);
-            if (!result.Succeeded)
-                return AuthResponseDto.FromIdentityResult(result, null);
+                var result = await _userManager.CreateAsync(user, model.Password);
+                if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null!);
 
-            // مفيش بروفايل هنا
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
 
-            await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+                await transaction.CommitAsync();
 
-            // مش محتاجين SaveChanges هنا لأن CreateAsync و AddToRoleAsync بيعملوا Save
-
-            return AuthResponseDto.FromIdentityResult(result, "User registered successfully! Please login.");
+                return AuthResponseDto.Success("User registered successfully! Please login.");
+            }
+            catch (Exception ex)
+            {
+                return AuthResponseDto.Failure($"Registration failed: {ex.Message}");
+            }
         }
 
         // --- 7. فانكشن اللوجين (نسخة معدلة) ---

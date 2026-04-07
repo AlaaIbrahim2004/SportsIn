@@ -28,5 +28,9 @@ namespace SportsInBLL.DTOs
 
         [Required(ErrorMessage = "User approval is required.")]
         public bool IsAgree { get; set; }
+
+        [StringLength(500, ErrorMessage = "Profile picture URL cannot exceed 500 characters.")]
+        [Url(ErrorMessage = "Invalid URL format.")]
+        public string ? ProfilePictureUrl { get; set; } // (Nullable - optional)
     }
 }
