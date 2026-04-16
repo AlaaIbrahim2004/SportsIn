@@ -23,6 +23,12 @@ namespace SportsInDAL.Data.Entities
         public bool IsAgree { get; set; }
         public string? Bio { get; set; }
 
+        public bool IsVerified { get; set; } = false;
+
+        public  bool IsBanned { get; set; } = false;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
         // New adds
         public string? PasswordResetCode { get; set; }
         public DateTime? ResetCodeExpiry { get; set; }
