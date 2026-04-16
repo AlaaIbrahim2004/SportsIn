@@ -1,6 +1,4 @@
-﻿using SportsInBLL.DTOs;
-using SportsInBLL.DTOs.Profile_DTOs;
-using System.Threading.Tasks;
+﻿using SportsInBLL.DTOs.Profile_DTOs;
 
 namespace SportsInBLL.Interfaces
 {
@@ -16,5 +14,8 @@ namespace SportsInBLL.Interfaces
         /// Returns true if the update was successful.
         /// </summary>
         Task<bool> UpdateProfileAsync(string userId, UserProfileDto model);
+        #region Recommendation
+        Task<List<UserProfileDto>> GetRecommendedProfilesFeedAsync(string currentUserId, string category = "", int count = 10);
+        #endregion
     }
 }

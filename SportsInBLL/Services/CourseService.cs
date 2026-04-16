@@ -19,14 +19,17 @@ namespace SportsInBLL.Services
         private readonly IMapper _mapper;
         private readonly ICloudinaryService _cloudinary;
         private readonly INotificationService _notificationService;
+        private readonly IRecommendationService _recommendationService;
 
-        public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary,
-            INotificationService notificationService)
+        //public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary,
+        //    INotificationService notificationService)
+        public CourseService(IUnitOfWork unitOfWork, IMapper mapper, ICloudinaryService cloudinary, INotificationService notificationService, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
             _cloudinary = cloudinary;
             _notificationService = notificationService;
+            _recommendationService = recommendationService;
         }
 
         public async Task<AuthResponseDto> CreateCourseAsync(CourseFormDto dto, string creatorId)
@@ -45,6 +48,27 @@ namespace SportsInBLL.Services
                 course.ThumbnailUrl = await _cloudinary.UploadImageAsync(dto.ThumbnailFile);
             }
 
+            // --- بداية إضافة الـ Labels الخاصة بـ Gorse ---
+            string sportName = Enum.GetName(typeof(SportType), dto.SportTypeId) ?? "General";
+
+            string priceLabel;
+            if (dto.Price == 0) priceLabel = "Price_Free";
+            else if (dto.Price <= 500) priceLabel = "Price_Low";
+            else if (dto.Price <= 2000) priceLabel = "Price_Medium";
+            else priceLabel = "Price_High";
+
+            var labels = new List<string>
+            {
+                "course",
+                $"{sportName}",
+                priceLabel,
+                $"Creator_{creatorId}",
+                "Video"
+            };
+
+            course.GorseLabels = string.Join(",", labels);
+            // --- نهاية إضافة الـ Labels ---
+
             // 3. Add to Database
             await _unitOfWork.GetRepository<Course>().AddAsync(course);
 
@@ -60,7 +84,16 @@ namespace SportsInBLL.Services
 
             // 5. Save Changes
             var result = await _unitOfWork.CompleteAsync();
-
+            if (result > 0)
+            {
+                await _recommendationService.SyncItemAsync(
+                itemId: course.Id.ToString(),
+                categories: new List<string> { "course" },
+                labels: labels,
+                isHidden: false
+                );
+                // return AuthResponseDto.Success("Course created successfully!");
+            }
             if (result > 0)
             {
                 // Fetch all IDs of users following this coach
@@ -85,7 +118,6 @@ namespace SportsInBLL.Services
             }
             return AuthResponseDto.Failure("Failed to create the course.");
         }
-
 
         public async Task<AuthResponseDto> AddLessonAsync(Guid courseId, LessonFormDto dto, string currentUserId)
         {
@@ -169,6 +201,7 @@ namespace SportsInBLL.Services
                 return AuthResponseDto.Failure("Unauthorized or Course not found.");
             }
 
+            // هنا الداتا الجديدة بتنزل في الأوبجيكت بتاع الكورس
             _mapper.Map(dto, course);
 
             if (dto.ThumbnailFile != null)
@@ -182,6 +215,33 @@ namespace SportsInBLL.Services
 
             course.UpdatedAt = DateTime.UtcNow;
 
+            // --- بداية تحديث الـ Labels الخاصة بـ Gorse بناءً على الداتا الجديدة ---
+
+            // 1. استخراج اسم الرياضة من الـ enum
+            string sportName = Enum.GetName(typeof(SportType), dto.SportTypeId) ?? "General";
+
+            // 2. تحديد الشريحة السعرية الجديدة
+            string priceLabel;
+            if (dto.Price == 0) priceLabel = "Price_Free";
+            else if (dto.Price <= 500) priceLabel = "Price_Low";
+            else if (dto.Price <= 2000) priceLabel = "Price_Medium";
+            else priceLabel = "Price_High";
+
+            // 3. تجميع الـ Labels (استخدمنا currentUserId كـ Creator عشان هو صاحب الكورس)
+            var labels = new List<string>
+            {
+                "course",
+                $"{sportName}",
+                priceLabel,
+                $"Creator_{currentUserId}",
+                "Video"
+            };
+
+            // 4. حفظها في الكيان
+            course.GorseLabels = string.Join(",", labels);
+
+            // --- نهاية تحديث الـ Labels ---
+
             repo.Update(course);
 
             await _unitOfWork.GetRepository<ActivityLog>().AddAsync(new ActivityLog
@@ -193,10 +253,21 @@ namespace SportsInBLL.Services
             });
 
             var result = await _unitOfWork.CompleteAsync();
+            if (result > 0)
+            {
+                await _recommendationService.SyncItemAsync(
+                itemId: id.ToString(),
+                categories: new List<string> { "course" },
+                labels: labels,
+                isHidden: false
+                );
+                return AuthResponseDto.Success("Course updated successfully!");
+            }
+            else
+            {
+                return AuthResponseDto.Failure("Could not update course.");
+            }
 
-            return result > 0
-                ? AuthResponseDto.Success("Course updated successfully!")
-                : AuthResponseDto.Failure("Could not update course.");
         }
 
 
@@ -225,9 +296,22 @@ namespace SportsInBLL.Services
 
             var result = await _unitOfWork.CompleteAsync();
 
-            return result > 0
-                ? AuthResponseDto.Success("Course deleted successfully!")
-                : AuthResponseDto.Failure("Could not delete course.");
+            if (result > 0)
+            {
+                await _recommendationService.SyncItemAsync(
+                itemId: id.ToString(),
+                categories: new List<string> { "course" },
+                labels: new List<string>(),
+                isHidden: true
+                );
+
+                return AuthResponseDto.Success("Course deleted successfully!");
+            }
+            else
+            {
+                return AuthResponseDto.Failure("Could not delete course.");
+            }
+
         }
 
 
@@ -357,13 +441,89 @@ namespace SportsInBLL.Services
         }
 
 
+        //    public async Task<PagedResultDto<CourseResponseDto>> GetAvailableCoursesAsync(
+        //string userId, string? searchTerm = null, int? sportTypeId = null, int pageNumber = 1, int pageSize = 10)
+        //    {
+        //        var enrolledCourseIds = await _unitOfWork.GetRepository<Enrollment>().GetQueryable()
+        //            .Where(e => e.AppUserId == userId)
+        //            .Select(e => e.CourseId)
+        //            .ToListAsync();
+
+        //        var query = _unitOfWork.GetRepository<Course>().GetQueryable()
+        //            .Where(c => c.AppUserId != userId && !enrolledCourseIds.Contains(c.Id));
+
+        //        if (!string.IsNullOrWhiteSpace(searchTerm))
+        //        {
+        //            query = query.Where(c => c.Title.Contains(searchTerm) || c.Description.Contains(searchTerm));
+        //            await LogSearchActivity(userId, searchTerm);
+        //        }
+
+        //        if (sportTypeId.HasValue)
+        //            query = query.Where(c => c.SportTypeId == sportTypeId);
+
+        //        var totalCount = await query.CountAsync();
+
+        //        // Projection 
+        //        var items = await query
+        //            .OrderByDescending(c => c.CreatedAt)
+        //            .Skip((pageNumber - 1) * pageSize)
+        //            .Take(pageSize)
+        //            .Select(c => new CourseResponseDto
+        //            {
+        //                Id = c.Id,
+        //                Title = c.Title,
+        //                Description = c.Description,
+        //                Price = c.Price,
+        //                ThumbnailUrl = c.ThumbnailUrl,
+        //                CreatedAt = c.CreatedAt,
+        //                SportTypeId = c.SportTypeId,
+
+        //                IsEnrolled = false,
+        //                IsOwner = false,
+        //                Progress = 0,
+
+        //                TotalDurationHours = c.Lessons.Sum(l => l.Duration) / 3600.0,
+        //                EnrolledUsersCount = c.Enrollments.Count,
+        //                LessonsCount = c.Lessons.Count,
+
+        //                Owner = new UserSummaryDto
+        //                {
+        //                    UserId = c.AppUserId,
+        //                    FullName = c.AppUser.Name.FirstName + " " + c.AppUser.Name.SecondName,
+        //                    ProfilePictureUrl = c.AppUser.ProfilePicture
+        //                }
+        //            })
+        //            .ToListAsync();
+
+        //        return new PagedResultDto<CourseResponseDto> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
+        //    }
+
         public async Task<PagedResultDto<CourseResponseDto>> GetAvailableCoursesAsync(
-    string userId, string? searchTerm = null, int? sportTypeId = null, int pageNumber = 1, int pageSize = 10)
+   string userId, string? searchTerm = null, int? sportTypeId = null, int pageNumber = 1, int pageSize = 10)
         {
+            // 1. نجيب الكورسات اللي اليوزر مشترك فيها عشان نستبعدها
             var enrolledCourseIds = await _unitOfWork.GetRepository<Enrollment>().GetQueryable()
                 .Where(e => e.AppUserId == userId)
                 .Select(e => e.CourseId)
                 .ToListAsync();
+
+            bool isBrowsing = string.IsNullOrWhiteSpace(searchTerm) && (!sportTypeId.HasValue || sportTypeId <= 0);
+            List<string> gorseIds = new List<string>();
+            int offset = (pageNumber - 1) * pageSize;
+
+            // 2. نجيب IDs من جورس لو بيتصفح عادي
+            if (isBrowsing)
+            {
+                if (!string.IsNullOrEmpty(userId))
+                {
+                    gorseIds = await _recommendationService.GetRecommendationsAsync(userId, "course", pageSize, offset);
+                }
+
+                if (gorseIds == null || !gorseIds.Any())
+                {
+                    gorseIds = await _recommendationService.GetPopularAsync("course", pageSize, offset);
+                }
+            }
 
             var query = _unitOfWork.GetRepository<Course>().GetQueryable()
                 .Where(c => c.AppUserId != userId && !enrolledCourseIds.Contains(c.Id));
@@ -378,38 +538,78 @@ namespace SportsInBLL.Services
                 query = query.Where(c => c.SportTypeId == sportTypeId);
 
             var totalCount = await query.CountAsync();
+            List<CourseResponseDto> items;
 
-            // Projection 
-            var items = await query
-                .OrderByDescending(c => c.CreatedAt)
-                .Skip((pageNumber - 1) * pageSize)
-                .Take(pageSize)
-                .Select(c => new CourseResponseDto
-                {
-                    Id = c.Id,
-                    Title = c.Title,
-                    Description = c.Description,
-                    Price = c.Price,
-                    ThumbnailUrl = c.ThumbnailUrl,
-                    CreatedAt = c.CreatedAt,
-                    SportTypeId = c.SportTypeId,
+            if (gorseIds != null && gorseIds.Any())
+            {
+                var recommendedGuids = gorseIds
+                    .Select(id => id.Replace("course_", ""))
+                    .Where(id => Guid.TryParse(id, out _))
+                    .Select(Guid.Parse)
+                    .ToList();
 
-                    IsEnrolled = false,
-                    IsOwner = false,
-                    Progress = 0,
-
-                    TotalDurationHours = c.Lessons.Sum(l => l.Duration) / 3600.0,
-                    EnrolledUsersCount = c.Enrollments.Count,
-                    LessonsCount = c.Lessons.Count,
-
-                    Owner = new UserSummaryDto
+                var dbItems = await query
+                    .Where(c => recommendedGuids.Contains(c.Id))
+                    .Select(c => new CourseResponseDto
                     {
-                        UserId = c.AppUserId,
-                        FullName = c.AppUser.Name.FirstName + " " + c.AppUser.Name.SecondName,
-                        ProfilePictureUrl = c.AppUser.ProfilePicture
-                    }
-                })
-                .ToListAsync();
+                        Id = c.Id,
+                        Title = c.Title,
+                        Description = c.Description,
+                        Price = c.Price,
+                        ThumbnailUrl = c.ThumbnailUrl,
+                        CreatedAt = c.CreatedAt,
+                        SportTypeId = c.SportTypeId,
+                        IsEnrolled = false,
+                        IsOwner = false,
+                        Progress = 0,
+                        TotalDurationHours = c.Lessons.Sum(l => l.Duration) / 3600.0,
+                        EnrolledUsersCount = c.Enrollments.Count,
+                        LessonsCount = c.Lessons.Count,
+                        Owner = new UserSummaryDto
+                        {
+                            UserId = c.AppUserId,
+                            FullName = c.AppUser.Name.FirstName + " " + c.AppUser.Name.SecondName,
+                            ProfilePictureUrl = c.AppUser.ProfilePicture
+                        }
+                    }).ToListAsync();
+
+                items = dbItems.OrderBy(c => recommendedGuids.IndexOf(c.Id)).ToList();
+            }
+            else
+            {
+
+                items = await query
+               .OrderByDescending(c => c.CreatedAt)
+               .Skip((pageNumber - 1) * pageSize)
+               .Take(pageSize)
+               .Select(c => new CourseResponseDto
+               {
+                   Id = c.Id,
+                   Title = c.Title,
+                   Description = c.Description,
+                   Price = c.Price,
+                   ThumbnailUrl = c.ThumbnailUrl,
+                   CreatedAt = c.CreatedAt,
+                   SportTypeId = c.SportTypeId,
+
+                   IsEnrolled = false,
+                   IsOwner = false,
+                   Progress = 0,
+
+                   TotalDurationHours = c.Lessons.Sum(l => l.Duration) / 3600.0,
+                   EnrolledUsersCount = c.Enrollments.Count,
+                   LessonsCount = c.Lessons.Count,
+
+                   Owner = new UserSummaryDto
+                   {
+                       UserId = c.AppUserId,
+                       FullName = c.AppUser.Name.FirstName + " " + c.AppUser.Name.SecondName,
+                       ProfilePictureUrl = c.AppUser.ProfilePicture
+                   }
+               })
+               .ToListAsync();
+            }
+            // Projection 
 
             return new PagedResultDto<CourseResponseDto> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
         }
@@ -529,7 +729,16 @@ namespace SportsInBLL.Services
                 EntityId = courseId.ToString(),
                 AppUserId = currentUserId
             });
-
+            if (!courseDto.IsOwner)
+            {
+                await _recommendationService.SendFeedbackAsync(
+                feedbackType: "View",
+                userId: currentUserId,
+                itemId: courseId.ToString(),
+                entityType: ActivityEntity.Course,
+                actionType: ActivityAction.View
+                );
+            }
             await _unitOfWork.CompleteAsync();
 
             return courseDto;
@@ -663,6 +872,14 @@ namespace SportsInBLL.Services
                     AppUserId = userId,
                     AdditionalInfo = "Course Lesson First-Time Completion"
                 });
+
+                await _recommendationService.SendFeedbackAsync(
+                feedbackType: "Complete",
+                userId: userId,
+                itemId: data.CourseId.ToString(),
+                entityType: ActivityEntity.Course,
+                actionType: ActivityAction.Complete
+                );
             }
 
             var result = await _unitOfWork.CompleteAsync();
@@ -789,7 +1006,13 @@ namespace SportsInBLL.Services
                 AppUserId = userId,
                 AdditionalInfo = $"Enrolled Course: {course.Title}"
             });
-
+            await _recommendationService.SendFeedbackAsync(
+            feedbackType: "Enroll",
+            userId: userId,
+            itemId: courseId.ToString(),
+            entityType: ActivityEntity.Course,
+            actionType: ActivityAction.Enroll
+            );
             var result = await _unitOfWork.CompleteAsync();
             if (result > 0)
             {
@@ -835,7 +1058,21 @@ namespace SportsInBLL.Services
                 AppUserId = userId,
                 AdditionalInfo = "Unenrolled from course"
             });
-
+            try
+            {
+                // هنمسح الفيدباك اللي نوعه enroll
+                await _recommendationService.DeleteFeedbackAsync(
+                    feedbackType: "Enroll",
+                    userId: userId,
+                    itemId: courseId.ToString(),
+                    entityType: ActivityEntity.Course
+                );
+            }
+            catch (Exception ex)
+            {
+                // بنعمل catch عشان لو جورس واقع، عملية إلغاء الاشتراك في السيستم الأساسي متضربش
+                Console.WriteLine($"Failed to delete feedback from Gorse: {ex.Message}");
+            }
             var result = await _unitOfWork.CompleteAsync();
             return result > 0 ? AuthResponseDto.Success("Unenrolled successfully.") : AuthResponseDto.Failure("Error.");
         }

@@ -6,6 +6,7 @@ using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Posts;
+using SportsInDAL.Data.Entities.VideoAnalysis;
 
 namespace SportsInDAL.Data.Entities
 {
@@ -56,6 +57,16 @@ namespace SportsInDAL.Data.Entities
         #region Chatbot Relation
         public virtual ICollection<ChatSession> AiChatSessions { get; set; } = new HashSet<ChatSession>();
 
+        #endregion
+
+        #region Video Analysis
+
+        public ICollection<PlayerDrillAnalysis> PlayerAnalyses { get; set; } = new List<PlayerDrillAnalysis>();
+
+        public ICollection<DrillAnalysis> GoalkeeperAnalyses { get; set; } = new List<DrillAnalysis>();
+        public ICollection<DribblingDrillAnalysis> DribblingDrillAnalyses { get; set; } = new List<DribblingDrillAnalysis>();
+
+        public ICollection<MatchAnalysis> MatchAnalyses { get; set; } = new List<MatchAnalysis>();
         #endregion
 
 

@@ -1,5 +1,4 @@
-﻿using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +15,8 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
+using System.Text;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -192,9 +193,15 @@ builder.Services.AddScoped<IAdminService, AdminService>();
 
 builder.Services.AddHttpClient<IChatbotService, ChatbotService>();
 #endregion
+#region Recommendation
+builder.Services.AddHttpClient<IRecommendationService, RecommendationService>();
+#endregion
 builder.Services.AddSignalR();
 
-
+#region Video Analysis
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IVideoAnalysisService, VideoAnalysisService>();
+#endregion
 var app = builder.Build();
 
 

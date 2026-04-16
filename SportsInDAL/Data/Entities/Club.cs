@@ -7,5 +7,8 @@
         public AppUser ApplicationUser { get; set; } = null!;
         public string AppUserId { get; set; } = null!;
         public virtual ICollection<ClubSportType> ClubSportTypes { get; set; } = new HashSet<ClubSportType>();
+        #region Recommendation
+        public string? GorseLabels { get; set; }
+        #endregion
     }
 }

@@ -19,5 +19,9 @@ namespace SportsInBLL.Interfaces
         Task<bool> RemoveConnectionAsync(string userId, string targetId);
 
         Task<PagedResultDto<UserConnectionDto>> GetAllConnectionsRequestsAsync(string userId, int pageNumber, int pageSize);
+
+        Task<PagedResultDto<SocialUserListItemDto>> GetFollowersAsync(string userId, string currentUserId, int pageNumber, int pageSize);
+        Task<PagedResultDto<SocialUserListItemDto>> GetFollowingAsync(string userId, string currentUserId, int pageNumber, int pageSize);
+        Task<PagedResultDto<SocialUserListItemDto>> GetConnectionsAsync(string userId, string currentUserId, int pageNumber, int pageSize);
     }
 }

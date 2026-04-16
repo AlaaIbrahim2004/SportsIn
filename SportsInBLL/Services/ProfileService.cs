@@ -1,31 +1,26 @@
 ﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.Profile_DTOs;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Profile;
 using SportsInDAL.Repositories;
-using SportsInDAL.Repositories.Interfaces;
-using System;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace SportsInBLL.Services
 {
-    public class ProfileService:IProfileService
+    public class ProfileService : IProfileService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly UserManager<AppUser> _userManager;
         private readonly ICloudinaryService _cloudinaryService;
-
-        public ProfileService(IUnitOfWork unitOfWork, UserManager<AppUser> userManager,ICloudinaryService cloudinaryService)
+        private readonly IRecommendationService _recommendationService;
+        public ProfileService(IUnitOfWork unitOfWork, UserManager<AppUser> userManager, ICloudinaryService cloudinaryService, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _userManager = userManager;
             _cloudinaryService = cloudinaryService;
+            _recommendationService = recommendationService;
         }
 
         /// <summary>
@@ -174,14 +169,14 @@ namespace SportsInBLL.Services
                     user.Name.FirstName = nameParts[0];
                     user.Name.SecondName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
                 }
-                //user.Location = model.Location;
+
+                //user.Location = model.Location ?? user.Location; 
                 user.Bio = model.Bio ?? user.Bio;
-                user.Gender=model.Gender;
+                user.Gender = model.Gender;
 
                 // 3. Handle Profile Picture Upload via Cloudinary
                 if (model.ProfileImage != null)
                 {
-                    // Upload the new image to Cloudinary and get the secure URL
                     var uploadedUrl = await _cloudinaryService.UploadImageAsync(model.ProfileImage);
                     if (!string.IsNullOrEmpty(uploadedUrl))
                     {
@@ -190,25 +185,54 @@ namespace SportsInBLL.Services
                 }
                 else if (!string.IsNullOrEmpty(model.ProfilePictureUrl))
                 {
-                    // Fallback if the frontend sends a string URL
                     user.ProfilePicture = model.ProfilePictureUrl;
                 }
+
                 _unitOfWork.GetRepository<AppUser>().Update(user);
 
-                // 2. Update Role-Specific Sub-table
+                // 2. Update Role-Specific Sub-table AND get new labels
                 var roles = await _userManager.GetRolesAsync(user);
-                var userType = roles.FirstOrDefault();
+                var userType = roles.FirstOrDefault() ?? "Other";
 
-                await UpdateSpecificProfileTableAsync(userId, model, userType);
+                // ★★★ هنا الدالة بقت بترجع الـ Labels الجديدة وبتاخد الـ user object
+                var newLabels = await UpdateSpecificProfileTableAsync(userId, model, userType, user);
 
-                // Save changes to sub-tables (PlayerProfile, CoachProfile, etc.)
-                return await _unitOfWork.CompleteAsync() > 0 ;
+                // Save changes to sub-tables
+                bool isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+                // ★★★ تحديث جورس بعد نجاح الحفظ ★★★
+                if (isSaved && !string.IsNullOrEmpty(newLabels))
+                {
+                    var labelsList = newLabels.Split(',').ToList();
+
+                    try
+                    {
+                        // 1. تحديث اليوزر (لازم await)
+                        await _recommendationService.SyncUserAsync(userId, newLabels);
+
+                        // 2. تحديث الـ Item (لازم await)
+                        if (userType != "Other" && userType != "User")
+                        {
+                            await _recommendationService.SyncItemAsync(userId, new List<string> { "profile" }, labelsList);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        // هنا ممكن نعمل Log للإيرور لو جورس ماردش، بس اليوزر مش هيتأثر
+                        Console.WriteLine($"Gorse Update Failed: {ex.Message}");
+                    }
+                }
+
+                return isSaved;
             }
             catch (Exception) { return false; }
         }
 
-        private async Task UpdateSpecificProfileTableAsync(string userId, UserProfileDto model, string? userType)
+        // غيرنا الـ Return type لـ Task<string> وضفنا AppUser user في البارامترز
+        private async Task<string> UpdateSpecificProfileTableAsync(string userId, UserProfileDto model, string? userType, AppUser user)
         {
+            string updatedLabels = "";
+
             switch (userType)
             {
                 case "Player":
@@ -222,6 +246,23 @@ namespace SportsInBLL.Services
                         player.Age = model.Age ?? player.Age;
                         if (model.Sports != null && model.Sports.Any())
                             player.SportType = (SportType)model.Sports.First();
+
+                        // --- إعادة بناء الـ Labels للاعب ---
+                        var playerLabels = new List<string>
+                        {
+                            "Profile",
+                            "Role_Player",
+                            $"Sport_{player.SportType}",
+                            $"Gender_{user.Gender.ToString()}",
+                            $"Club_{player.Club.ToString()}",
+                            !string.IsNullOrEmpty(player.Position) ? $"Position_{player.Position.Replace(" ", "")}" : null,
+                            !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null
+                        }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                        player.GorseLabels = string.Join(",", playerLabels);
+                        updatedLabels = player.GorseLabels;
+                        // -----------------------------------
+
                         _unitOfWork.GetRepository<Player>().Update(player);
                     }
                     break;
@@ -235,23 +276,50 @@ namespace SportsInBLL.Services
                         coach.Specialist = model.Specialization ?? coach.Specialist;
                         if (model.Sports != null && model.Sports.Any())
                             coach.SportType = (SportType)model.Sports.First();
+
+                        // --- إعادة بناء الـ Labels للمدرب ---
+                        var coachLabels = new List<string>
+                        {
+                            "Profile",
+                            "Role_Coach",
+                            $"Sport_{coach.SportType}",
+                            $"Club_{coach.Club.ToString()}",
+                            !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null
+                        }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                        coach.GorseLabels = string.Join(",", coachLabels);
+                        updatedLabels = coach.GorseLabels;
+                        // -----------------------------------
+
                         _unitOfWork.GetRepository<Coach>().Update(coach);
                     }
                     break;
 
-                  case "Club":
+                case "Club":
                     var club = await _unitOfWork.GetRepository<Club>().GetQueryable()
                         .FirstOrDefaultAsync(c => c.AppUserId == userId);
                     if (club != null)
                     {
                         club.Foundation_Date = model.FoundationDate ?? club.Foundation_Date;
 
+                        // --- إعادة بناء الـ Labels للنادي ---
+                        var clubLabels = new List<string>
+                        {
+                            "Profile",
+                            "Role_Club",
+                            !string.IsNullOrEmpty(user.Name.FirstName) ? $"Club_{user.Name.FirstName.Replace(" ", "")}" : null,
+                            !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null
+                        }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                        club.GorseLabels = string.Join(",", clubLabels);
+                        updatedLabels = club.GorseLabels;
+                        // -----------------------------------
+
                         _unitOfWork.GetRepository<Club>().Update(club);
 
-                       // Handle Club Sports Update(Adding/ Syncing sports)
+                        // Handle Club Sports Update
                         if (model.Sports != null && model.Sports.Any())
                         {
-                            // 1. Remove old sports
                             var existingSports = await _unitOfWork.GetRepository<ClubSportType>().GetQueryable()
                                 .Where(cs => cs.ClubId == club.ClubId)
                                 .ToListAsync();
@@ -259,7 +327,6 @@ namespace SportsInBLL.Services
                             foreach (var oldSport in existingSports)
                                 _unitOfWork.GetRepository<ClubSportType>().Delete(oldSport);
 
-                            // 2. Add new ones
                             foreach (var sportId in model.Sports)
                             {
                                 await _unitOfWork.GetRepository<ClubSportType>().AddAsync(new ClubSportType
@@ -281,6 +348,19 @@ namespace SportsInBLL.Services
                         if (model.Sports != null && model.Sports.Any())
                             scout.SportType = (SportType)model.Sports.First();
 
+                        // --- إعادة بناء الـ Labels للكشاف ---
+                        var scoutLabels = new List<string>
+                        {
+                            "Profile",
+                            "Role_Scout",
+                            $"Sport_{scout.SportType}",
+                            !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null
+                        }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                        scout.GorseLabels = string.Join(",", scoutLabels);
+                        updatedLabels = scout.GorseLabels;
+                        // -----------------------------------
+
                         _unitOfWork.GetRepository<Scout>().Update(scout);
                     }
                     break;
@@ -294,16 +374,64 @@ namespace SportsInBLL.Services
                         if (model.Sports != null && model.Sports.Any())
                             institute.SportType = (SportType)model.Sports.First();
 
+                        // --- إعادة بناء الـ Labels للمؤسسة ---
+                        var instituteLabels = new List<string>
+                        {
+                            "Profile",
+                            "Role_Institute",
+                            !string.IsNullOrEmpty(institute.Industry) ? $"Industry_{institute.Industry.Replace(" ", "")}" : null,
+                            !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null
+                        }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                        institute.GorseLabels = string.Join(",", instituteLabels);
+                        updatedLabels = institute.GorseLabels;
+                        // -----------------------------------
+
                         _unitOfWork.GetRepository<Institute>().Update(institute);
                     }
                     break;
-
-
-
-
             }
 
+            return updatedLabels;
         }
+
+        #region Recommendation
+
+        public async Task<List<UserProfileDto>> GetRecommendedProfilesFeedAsync(string currentUserId, string category = "profile", int count = 10)
+        {
+            var gorseItemIds = await _recommendationService.GetRecommendationsAsync(currentUserId, category, count);
+
+            if (gorseItemIds == null || !gorseItemIds.Any())
+            {
+                int popularCount = count / 2;
+                int latestCount = count - popularCount;
+
+                var popularIds = await _recommendationService.GetPopularAsync(category, popularCount);
+                var latestIds = await _recommendationService.GetLatestAsync(category, latestCount);
+
+                gorseItemIds = popularIds.Concat(latestIds).Distinct().ToList();
+            }
+
+            var recommendedProfiles = new List<UserProfileDto>();
+
+            foreach (var gorseId in gorseItemIds)
+            {
+                var targetUserId = gorseId.Split('_').LastOrDefault();
+
+                if (string.IsNullOrEmpty(targetUserId) || targetUserId == currentUserId)
+                    continue;
+
+                var profileDto = await GetProfileAsync(targetUserId, currentUserId);
+
+                if (profileDto != null)
+                {
+                    recommendedProfiles.Add(profileDto);
+                }
+            }
+
+            return recommendedProfiles;
+        }
+        #endregion
     }
 
 }
