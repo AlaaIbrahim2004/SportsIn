@@ -27,21 +27,24 @@
     <!-- Sidebar Navigation -->
     <aside class="w-64 bg-dark-card border-r border-dark-border flex flex-col hidden md:flex">
         
-        <!-- 🌟 منطقة اللوجو (اللمسة السحرية للفرد) 🌟 -->
+        <!-- 🌟 منطقة اللوجو 🌟 -->
         <div class="h-24 w-full flex items-center justify-center border-b border-dark-border py-4">
-            <!-- استخدام w-10/12 يضمن إن اللوجو ياخد 83% من العرض ويكون كبير وواضح -->
             <img src="logo.png" alt="SportsIn Logo" class="w-10/12 h-full object-contain">
         </div>
         
         <nav class="flex-1 px-4 py-6 space-y-2">
-            <a href="#" class="flex items-center px-4 py-3 bg-brand/10 text-brand rounded-lg transition-colors">
+            <!-- 🌟 Active Tab (Overview) 🌟 -->
+            <a href="index.html" class="flex items-center px-4 py-3 bg-brand/10 text-brand rounded-lg transition-colors border border-brand/20">
                 <i class="fa-solid fa-chart-pie w-6"></i>
                 <span class="font-medium ml-3">Overview</span>
             </a>
-            <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
+            
+            <!-- 🌟 Link to Users Management 🌟 -->
+            <a href="users.html" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
                 <i class="fa-solid fa-users w-6"></i>
                 <span class="font-medium ml-3">Users Management</span>
             </a>
+            
             <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
                 <i class="fa-solid fa-layer-group w-6"></i>
                 <span class="font-medium ml-3">Content Moderation</span>
@@ -67,12 +70,11 @@
     <!-- Main Content Area -->
     <main class="flex-1 flex flex-col h-screen overflow-y-auto">
         
-        <!-- 🌟 Top Header (تم تحديثه ليكون Premium) 🌟 -->
+        <!-- 🌟 Top Header 🌟 -->
         <header class="h-24 bg-dark-card border-b border-dark-border flex items-center justify-between px-8 sticky top-0 z-10">
             <div>
                 <h2 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 tracking-tight">Executive Dashboard</h2>
                 <div class="flex items-center mt-2">
-                    <!-- نقطة بتنور وتطفي زي السيرفرات الحقيقية -->
                     <span class="relative flex h-2.5 w-2.5 mr-2">
                       <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75"></span>
                       <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand"></span>
@@ -164,13 +166,11 @@
                     </div>
                 </div>
                 
-                <!-- 🌟 Pending Actions 🌟 -->
                 <div class="bg-dark-card border border-dark-border rounded-xl p-6 flex flex-col shadow-sm">
                     <h3 class="text-lg font-semibold text-white mb-2">Pending Actions & Tasks</h3>
                     <p class="text-sm text-gray-400 mb-6">Quick links for items requiring administrator attention.</p>
                     
                     <div class="space-y-4 flex-1">
-                        <!-- Action 1: System Alerts -->
                         <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
                             <div class="flex items-center text-gray-400">
                                 <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
@@ -181,7 +181,6 @@
                             <span class="bg-dark-border text-gray-500 py-1 px-3 rounded-full text-xs font-bold shadow-sm">Coming Soon</span>
                         </div>
 
-                        <!-- Action 2: Coach Verifications -->
                         <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
                             <div class="flex items-center text-gray-400">
                                 <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
@@ -192,7 +191,6 @@
                             <span class="bg-dark-border text-gray-500 py-1 px-3 rounded-full text-xs font-bold shadow-sm">Coming Soon</span>
                         </div>
 
-                        <!-- Action 3: Payout Requests -->
                         <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
                             <div class="flex items-center text-gray-400">
                                 <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
@@ -209,11 +207,9 @@
         </div>
     </main>
 
-    <!-- Production JavaScript Logic -->
     <script>
         let marketBalanceChart;
 
-        // Initialize Doughnut Chart (5 Categories)
         function initCharts() {
             const ctxPie = document.getElementById('marketBalanceChart').getContext('2d');
             marketBalanceChart = new Chart(ctxPie, {
@@ -223,7 +219,7 @@
                     datasets: [{
                         data: [0, 0, 0, 0, 0], 
                         backgroundColor: ['#deff9a', '#0ea5e9', '#ffffff', '#888888', '#444444'],
-                        borderWidth: 0, // إزالة الحواف البيضاء حول الدائرة لشكل أنظف
+                        borderWidth: 0, 
                         hoverOffset: 4
                     }]
                 },
@@ -233,12 +229,11 @@
                     plugins: {
                         legend: { position: 'bottom', labels: { color: '#ccc', padding: 20, font: { family: 'sans-serif' } } }
                     },
-                    cutout: '75%' // تكبير الفراغ الداخلي ليكون أشيك
+                    cutout: '75%' 
                 }
             });
         }
 
-        // Fetch Live Data only for KPIs
         async function fetchKpis() {
             const token = localStorage.getItem('adminToken');
             
@@ -247,7 +242,7 @@
                 return;
             }
 
-            const apiUrl = "/api/Admin/dashboard/kpis";
+            const apiUrl = "https://localhost:7269/api/Admin/dashboard/kpis"; // تأكد من الـ Port
 
             try {
                 const response = await fetch(apiUrl, {
@@ -268,7 +263,6 @@
 
                 const data = await response.json();
 
-                // Update Cards
                 document.getElementById("val-users").innerText = data.totalUsers || 0;
                 document.getElementById("val-revenue").innerText = "EGP " + (data.totalPlatformRevenue || 0);
                 document.getElementById("val-opps").innerText = data.activeOpportunities || 0;
@@ -276,7 +270,6 @@
                 document.getElementById("val-ads").innerText = data.activeAds || 0;
                 document.getElementById("val-posts").innerText = data.totalPosts || 0;
 
-                // Update Chart
                 marketBalanceChart.data.datasets[0].data = [
                     data.totalPlayers || 0, 
                     data.totalClubs || 0, 
