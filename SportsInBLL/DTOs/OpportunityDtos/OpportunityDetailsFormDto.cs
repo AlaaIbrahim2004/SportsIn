@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -35,5 +37,7 @@ namespace SportsInBLL.DTOs.OpportunityDtos
         public string? uploadedMediaUrl {  get; set; }
 
         public OpportunityMatchCriteriaDto MatchCriteria { get; set; } = new OpportunityMatchCriteriaDto();
+        [BindNever]
+        public bool isAlreadyApplied { get; set; }
     }
 }
