@@ -422,6 +422,9 @@ namespace SportsInDAL.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AdditionalNotes")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -454,9 +457,6 @@ namespace SportsInDAL.Migrations
                     b.Property<string>("PublisherId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Requirements")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("SportTypeId")
                         .HasColumnType("int");
@@ -970,6 +970,64 @@ namespace SportsInDAL.Migrations
                         .WithMany()
                         .HasForeignKey("SportTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("SportsInDAL.Data.Entities.OpportunityMatchCriteria", "MatchCriteria", b1 =>
+                        {
+                            b1.Property<Guid>("OpportunityId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<int?>("MaxAge")
+                                .HasColumnType("int");
+
+                            b1.Property<double?>("MaxHeight")
+                                .HasColumnType("float");
+
+                            b1.Property<double?>("MaxWeight")
+                                .HasColumnType("float");
+
+                            b1.Property<int?>("MinAge")
+                                .HasColumnType("int");
+
+                            b1.Property<int?>("MinExperienceYears")
+                                .HasColumnType("int");
+
+                            b1.Property<double?>("MinHeight")
+                                .HasColumnType("float");
+
+                            b1.Property<double?>("MinWeight")
+                                .HasColumnType("float");
+
+                            b1.Property<string>("PreferredClubExperience")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("RequiredCertifications")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<int?>("TargetGender")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("TargetLocation")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("TargetPosition")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("TargetSpecialization")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("TargetUserType")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.HasKey("OpportunityId");
+
+                            b1.ToTable("Opportunities");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OpportunityId");
+                        });
+
+                    b.Navigation("MatchCriteria")
                         .IsRequired();
 
                     b.Navigation("Publisher");

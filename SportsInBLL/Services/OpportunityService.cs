@@ -113,10 +113,28 @@ namespace SportsInBLL.Services
                     {
                         Title = o.Title,
                         Description = o.Description,
-                        Requirements = o.Requirements!,
+                        AdditionalNotes = o.AdditionalNotes,
                         EndDate = o.EndDate,
                         SportTypeId = o.SportTypeId,
-                        uploadedMediaUrl = o.MediaUrl
+                        uploadedMediaUrl = o.MediaUrl,
+                    // 🌟 AI INTEGRATION: Map DB Entity to DTO 🌟
+                        MatchCriteria = o.MatchCriteria == null ? new OpportunityMatchCriteriaDto() : new OpportunityMatchCriteriaDto
+                        {
+                            TargetUserType = o.MatchCriteria.TargetUserType,
+                            TargetGender = o.MatchCriteria.TargetGender,
+                            MinAge = o.MatchCriteria.MinAge,
+                            MaxAge = o.MatchCriteria.MaxAge,
+                            TargetLocation = o.MatchCriteria.TargetLocation,
+                            TargetPosition = o.MatchCriteria.TargetPosition,
+                            MinHeight = o.MatchCriteria.MinHeight,
+                            MaxHeight = o.MatchCriteria.MaxHeight,
+                            MinWeight = o.MatchCriteria.MinWeight,
+                            MaxWeight = o.MatchCriteria.MaxWeight,
+                            PreferredClubExperience = o.MatchCriteria.PreferredClubExperience,
+                            TargetSpecialization = o.MatchCriteria.TargetSpecialization,
+                            MinExperienceYears = o.MatchCriteria.MinExperienceYears,
+                            RequiredCertifications = o.MatchCriteria.RequiredCertifications
+                        }
                     }).FirstOrDefaultAsync();
             }
             catch
@@ -124,6 +142,7 @@ namespace SportsInBLL.Services
                 return null;
             }
         }
+
 
         #region Application & Management Methods (The logic you missed)
 
@@ -293,10 +312,33 @@ namespace SportsInBLL.Services
 
                 opportunity.Title = model.Title;
                 opportunity.Description = model.Description;
-                opportunity.Requirements = model.Requirements;
+                opportunity.AdditionalNotes = model.AdditionalNotes;
                 opportunity.EndDate = model.EndDate;
                 opportunity.SportTypeId = model.SportTypeId;
                 opportunity.MediaUrl = model.uploadedMediaUrl;
+
+                // 🌟 AI INTEGRATION: Map DTO to DB Entity 🌟
+                if (model.MatchCriteria != null)
+                {
+                    // Ensure the object exists before setting properties
+                    if (opportunity.MatchCriteria == null)
+                        opportunity.MatchCriteria = new OpportunityMatchCriteria();
+
+                    opportunity.MatchCriteria.TargetUserType = model.MatchCriteria.TargetUserType;
+                    opportunity.MatchCriteria.TargetGender = model.MatchCriteria.TargetGender;
+                    opportunity.MatchCriteria.MinAge = model.MatchCriteria.MinAge;
+                    opportunity.MatchCriteria.MaxAge = model.MatchCriteria.MaxAge;
+                    opportunity.MatchCriteria.TargetLocation = model.MatchCriteria.TargetLocation;
+                    opportunity.MatchCriteria.TargetPosition = model.MatchCriteria.TargetPosition;
+                    opportunity.MatchCriteria.MinHeight = model.MatchCriteria.MinHeight;
+                    opportunity.MatchCriteria.MaxHeight = model.MatchCriteria.MaxHeight;
+                    opportunity.MatchCriteria.MinWeight = model.MatchCriteria.MinWeight;
+                    opportunity.MatchCriteria.MaxWeight = model.MatchCriteria.MaxWeight;
+                    opportunity.MatchCriteria.PreferredClubExperience = model.MatchCriteria.PreferredClubExperience;
+                    opportunity.MatchCriteria.TargetSpecialization = model.MatchCriteria.TargetSpecialization;
+                    opportunity.MatchCriteria.MinExperienceYears = model.MatchCriteria.MinExperienceYears;
+                    opportunity.MatchCriteria.RequiredCertifications = model.MatchCriteria.RequiredCertifications;
+                }
 
                 _unitOfWork.GetRepository<Opportunity>().Update(opportunity);
                 return await _unitOfWork.CompleteAsync() > 0;
@@ -348,13 +390,31 @@ namespace SportsInBLL.Services
                     Id = Guid.NewGuid(),
                     Title = model.Title.Trim(),
                     Description = model.Description,
-                    Requirements = model.Requirements,
+                    AdditionalNotes = model.AdditionalNotes,
                     EndDate = model.EndDate,
                     SportTypeId = model.SportTypeId,
                     MediaUrl = model.uploadedMediaUrl,
                     PublisherId = currentUserId,
                     CreatedAt = DateTime.UtcNow,
-                    IsActive = true // Active by default on creation
+                    IsActive = true, // Active by default on creation
+               // 🌟 AI INTEGRATION: Initialize Match Criteria upon creation 🌟
+                    MatchCriteria = new OpportunityMatchCriteria
+                    {
+                        TargetUserType = model.MatchCriteria?.TargetUserType,
+                        TargetGender = model.MatchCriteria?.TargetGender,
+                        MinAge = model.MatchCriteria?.MinAge,
+                        MaxAge = model.MatchCriteria?.MaxAge,
+                        TargetLocation = model.MatchCriteria?.TargetLocation,
+                        TargetPosition = model.MatchCriteria?.TargetPosition,
+                        MinHeight = model.MatchCriteria?.MinHeight,
+                        MaxHeight = model.MatchCriteria?.MaxHeight,
+                        MinWeight = model.MatchCriteria?.MinWeight,
+                        MaxWeight = model.MatchCriteria?.MaxWeight,
+                        PreferredClubExperience = model.MatchCriteria?.PreferredClubExperience,
+                        TargetSpecialization = model.MatchCriteria?.TargetSpecialization,
+                        MinExperienceYears = model.MatchCriteria?.MinExperienceYears,
+                        RequiredCertifications = model.MatchCriteria?.RequiredCertifications
+                    }
                 };
 
                 await _unitOfWork.GetRepository<Opportunity>().AddAsync(opportunity);

@@ -18,8 +18,8 @@ namespace SportsInBLL.DTOs.OpportunityDtos
         [MinLength(10, ErrorMessage = "Description should be at least 10 characters long")]
         public string Description { get; set; } = null!;
 
-        [Required(ErrorMessage = "Requirements are required")]
-        public string Requirements { get; set; } = null!;
+        //[Required(ErrorMessage = "Requirements are required")]
+        public string ? AdditionalNotes { get; set; }
 
         [Required(ErrorMessage = "End Date is required")]
         [DataType(DataType.DateTime)]
@@ -33,5 +33,7 @@ namespace SportsInBLL.DTOs.OpportunityDtos
         public IFormFile? MediaFile { get; set; }
         [Url(ErrorMessage = "Please enter a valid URL for the media")]
         public string? uploadedMediaUrl {  get; set; }
+
+        public OpportunityMatchCriteriaDto MatchCriteria { get; set; } = new OpportunityMatchCriteriaDto();
     }
 }
