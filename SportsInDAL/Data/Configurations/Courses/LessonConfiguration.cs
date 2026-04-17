@@ -16,12 +16,6 @@ namespace SportsInDAL.Data.Configurations.Courses
                    .IsRequired()
                    .HasMaxLength(200);
 
-            builder.Property(l => l.VideoUrl)
-                   .IsRequired();
-
-            builder.Property(l => l.Duration)
-                  .IsRequired();
-
             builder.Property(l => l.Order)
                    .IsRequired();
 

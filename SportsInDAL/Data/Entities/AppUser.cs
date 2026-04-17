@@ -1,8 +1,12 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using SportsInDAL.Data.Entities.Achievements;
+using SportsInDAL.Data.Entities.Advertisements;
 using SportsInDAL.Data.Entities.Chat;
 using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Posts;
+using SportsInDAL.Data.Entities.VideoAnalysis;
 
 namespace SportsInDAL.Data.Entities
 {
@@ -20,12 +24,19 @@ namespace SportsInDAL.Data.Entities
         public bool IsAgree { get; set; }
         public string? Bio { get; set; }
 
+        public bool IsVerified { get; set; } = false;
+
+        public  bool IsBanned { get; set; } = false;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
         // New adds
         public string? PasswordResetCode { get; set; }
         public DateTime? ResetCodeExpiry { get; set; }
 
         // Posts
         public virtual ICollection<Post> Posts { get; set; } = new HashSet<Post>();
+        public virtual ICollection<UserPostProgress> PostProgresses { get; set; } = new HashSet<UserPostProgress>();
 
         // Achievements
         public virtual ICollection<Achievement> Achievements { get; set; } = new HashSet<Achievement>();
@@ -47,5 +58,20 @@ namespace SportsInDAL.Data.Entities
         public virtual ICollection<ChatSession> AiChatSessions { get; set; } = new HashSet<ChatSession>();
 
         #endregion
+
+        #region Video Analysis
+
+        public ICollection<PlayerDrillAnalysis> PlayerAnalyses { get; set; } = new List<PlayerDrillAnalysis>();
+
+        public ICollection<DrillAnalysis> GoalkeeperAnalyses { get; set; } = new List<DrillAnalysis>();
+        public ICollection<DribblingDrillAnalysis> DribblingDrillAnalyses { get; set; } = new List<DribblingDrillAnalysis>();
+
+        public ICollection<MatchAnalysis> MatchAnalyses { get; set; } = new List<MatchAnalysis>();
+        #endregion
+
+
+        // Advertisements
+        public virtual ICollection<Advertisement> Advertisements { get; set; } = new HashSet<Advertisement>();
+        public virtual ICollection<UserAdProgress> AdProgresses { get; set; } = new HashSet<UserAdProgress>();
     }
 }

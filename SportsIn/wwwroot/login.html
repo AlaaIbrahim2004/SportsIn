@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SportsIn - Admin Login</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { DEFAULT: '#deff9a', dark: '#c5f065' },
+                        dark: { bg: '#121212', card: '#1e1e1e', border: '#2d2d2d' }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-dark-bg text-gray-200 font-sans antialiased flex items-center justify-center h-screen">
+
+    <div class="bg-dark-card border border-dark-border rounded-2xl p-8 w-full max-w-md shadow-2xl relative overflow-hidden">
+        <!-- Decoration -->
+        <div class="absolute -top-20 -right-20 w-40 h-40 bg-brand opacity-10 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-20 -left-20 w-40 h-40 bg-brand opacity-10 rounded-full blur-3xl"></div>
+
+        <div class="relative z-10">
+            <!-- 🌟 Logo Area (تم التعديل لتكبير اللوجو وتنسيقه) 🌟 -->
+            <div class="text-center mb-8">
+                <!-- تم تكبير الارتفاع لـ h-24 ليتناسب مع اللوجو العرضي -->
+                <img src="logo.png" alt="SportsIn" class="h-24 mx-auto mb-2 object-contain" onerror="this.style.display='none'; document.getElementById('icon-fallback').style.display='block';">
+                <i id="icon-fallback" class="fa-solid fa-satellite-dish text-brand text-5xl mb-4 hidden"></i>
+                
+                <!-- عنوان أنيق وصغير بدل العنوان الضخم المكرر -->
+                <p class="text-brand font-bold tracking-widest uppercase text-xs mt-4">Admin Control Panel</p>
+                <p class="text-gray-500 text-xs mt-1">Secure Authentication</p>
+            </div>
+
+            <!-- Login Form -->
+            <form id="loginForm" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">Admin Email</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fa-solid fa-envelope text-gray-500"></i>
+                        </div>
+                        <input type="email" id="email" required
+                            class="w-full bg-dark-bg border border-dark-border text-white rounded-lg pl-10 pr-4 py-2.5 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
+                            placeholder="admin@sportsin.com">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">Password</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fa-solid fa-lock text-gray-500"></i>
+                        </div>
+                        <input type="password" id="password" required
+                            class="w-full bg-dark-bg border border-dark-border text-white rounded-lg pl-10 pr-4 py-2.5 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
+                            placeholder="••••••••">
+                    </div>
+                </div>
+
+                <div id="errorMessage" class="hidden bg-red-500/10 border border-red-500/50 text-red-400 text-sm rounded-lg p-3 text-center">
+                    Invalid email or password.
+                </div>
+
+                <button type="submit" id="loginBtn"
+                    class="w-full bg-brand text-dark-bg font-bold rounded-lg px-4 py-3 hover:bg-brand-dark transition-colors shadow-lg shadow-brand/20 flex justify-center items-center">
+                    <span id="btnText">Sign In</span>
+                    <i id="btnSpinner" class="fa-solid fa-circle-notch fa-spin hidden ml-2"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const btnText = document.getElementById('btnText');
+            const btnSpinner = document.getElementById('btnSpinner');
+            const loginBtn = document.getElementById('loginBtn');
+            const errorDiv = document.getElementById('errorMessage');
+
+            // UI Loading state
+            btnText.innerText = 'Authenticating...';
+            btnSpinner.classList.remove('hidden');
+            loginBtn.disabled = true;
+            errorDiv.classList.add('hidden');
+
+            try {
+                // ⚠️ رابط تسجيل الدخول ⚠️
+                const apiUrl = 'https://localhost:7269/api/Auth/login';
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Login failed');
+                }
+
+                const data = await response.json();
+
+                const token = data.token || data.Token || data.message;
+
+                if (token) {
+                    localStorage.setItem('adminToken', token);
+                    window.location.href = 'index.html';
+                } else {
+                    throw new Error('No token received');
+                }
+
+            } catch (error) {
+                console.error(error);
+                errorDiv.classList.remove('hidden');
+                errorDiv.innerText = 'Login failed. Check your credentials or API connection.';
+            } finally {
+                btnText.innerText = 'Sign In';
+                btnSpinner.classList.add('hidden');
+                loginBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

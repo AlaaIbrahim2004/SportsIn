@@ -1,5 +1,4 @@
-﻿using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -7,14 +6,17 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SportsInBLL.Hubs;
 using SportsInBLL.Interfaces;
+using SportsInBLL.Interfaces.AdminDashBoard;
 using SportsInBLL.Mappings;
 using SportsInBLL.Services;
+using SportsInBLL.Services.AdminDashBoard;
 using SportsInBLL.Settings;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
 using System.Text;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -125,10 +127,17 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        //policy.AllowAnyOrigin()
+        //      .AllowAnyMethod()
+        //      .AllowAnyHeader();
+
+        policy.SetIsOriginAllowed(_ => true) // دي البديل الشرعي لـ AllowAnyOrigin
+             .AllowAnyMethod()
+             .AllowAnyHeader()
+             .AllowCredentials();
     });
+
+        // السطر ده إجباري عشان SignalR يشتغل
 });
 
 //
@@ -175,14 +184,24 @@ builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<IAdvertisementService, AdvertisementService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
+
 
 #region Chatbot
 
 builder.Services.AddHttpClient<IChatbotService, ChatbotService>();
 #endregion
+#region Recommendation
+builder.Services.AddHttpClient<IRecommendationService, RecommendationService>();
+#endregion
 builder.Services.AddSignalR();
 
-
+#region Video Analysis
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IVideoAnalysisService, VideoAnalysisService>();
+#endregion
 var app = builder.Build();
 
 
@@ -199,6 +218,12 @@ app.UseSwaggerUI(c =>
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "SportsIn API V1");
 });
 
+// السطر ده بيخلي السيرفر يفتح index.html أوتوماتيك لو اليوزر مكتبش اسم الفايل
+app.UseDefaultFiles();
+
+// السطر ده هو اللي بيسمح للسيرفر إنه يعرض ملفات الـ HTML والصور
+app.UseStaticFiles();
+
 app.UseHttpsRedirection();
 
 app.UseCors("AllowAll");
@@ -209,6 +234,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.MapHub<ChatHub>("/chatHub");
+app.MapHub<NotificationHub>("/notificationHub");
 
 // Create database
 using (var scope = app.Services.CreateScope())

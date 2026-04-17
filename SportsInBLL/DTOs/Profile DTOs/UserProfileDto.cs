@@ -60,6 +60,6 @@ namespace SportsInBLL.DTOs.Profile_DTOs
         // --- 5. UI & Interaction Logic Flags ---
         public bool IsOwner { get; set; }
         public bool IsFollowedByMe { get; set; }
-        public string? ConnectionStatus { get; set; } // "Pending", "Accepted", null
+        public string? ConnectionStatus { get; set; } // Tells the mobile app what to render: "Accepted", "Pending_Sent", "Pending_Received", or null
     }
 }

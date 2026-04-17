@@ -3,6 +3,7 @@ using SportsInBLL.DTOs.Achievements;
 using SportsInBLL.DTOs.Courses;
 using SportsInBLL.DTOs.Shared;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Achievements;
 using SportsInDAL.Data.Entities.Courses;
 
 namespace SportsInBLL.Mappings
