@@ -85,12 +85,29 @@ namespace SportsInBLL.Services
                     Club = model.Club
                 };
 
+                // --- بداية إضافة Gorse Labels للاعب ---
+                var playerLabels = new List<string>
+            {
+                "Profile",
+                "Role_Player", // وحدنا الـ Role
+                $"Sport_{model.SportName.ToString()}", // ضفنا Sport_
+                $"Gender_{model.Gender.ToString()}", // ضفنا Gender_
+                $"Club_{model.Club.ToString()}",
+                !string.IsNullOrEmpty(model.Position) ? $"Position_{model.Position.Replace(" ", "")}" : null, // ضفنا Position_
+                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                playerProfile.GorseLabels = string.Join(",", playerLabels);
+                // --- نهاية إضافة Gorse Labels ---
+
                 _context.Players.Add(playerProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Player);
 
                 await _context.SaveChangesAsync();
 
                 // Commit transaction if all steps succeeded
+                _ = _recommendationService.SyncUserAsync(user.Id, playerProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, playerLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Player registered successfully! Please login.");
@@ -136,11 +153,26 @@ namespace SportsInBLL.Services
                     //Specialist = model.Specialist,
                     Club = model.Club
                 };
+                // --- بداية إضافة Gorse Labels للمدرب ---
+                var coachLabels = new List<string>
+            {
+                "Profile",
+                "Role_Coach",
+                $"Sport_{model.SportName.ToString()}",
+                $"Club_{model.Club.ToString()}",
+                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+
+                coachProfile.GorseLabels = string.Join(",", coachLabels);
+                // --- نهاية إضافة Gorse Labels ---
 
                 _context.Coaches.Add(coachProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Coach);
 
                 await _context.SaveChangesAsync();
+                _ = _recommendationService.SyncUserAsync(user.Id, coachProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, coachLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Coach registered successfully! Please login.");
@@ -184,11 +216,24 @@ namespace SportsInBLL.Services
                     SportType = model.SportName,
                    // NumberOfPlayer = model.NumberOfPlayer
                 };
+                // --- بداية إضافة Gorse Labels للكشاف ---
+                var scoutLabels = new List<string>
+            {
+                "Profile",
+                "Role_Scout",
+                $"Sport_{model.SportName.ToString()}",
+                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                scoutProfile.GorseLabels = string.Join(",", scoutLabels);
+                // --- نهاية إضافة Gorse Labels ---
 
                 _context.Scouts.Add(scoutProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Scout);
 
                 await _context.SaveChangesAsync();
+                _ = _recommendationService.SyncUserAsync(user.Id, scoutProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, scoutLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Scout registered successfully! Please login.");
@@ -245,10 +290,24 @@ namespace SportsInBLL.Services
                     });
                 }
 
+                // --- بداية إضافة Gorse Labels للنادي ---
+                var clubLabels = new List<string>
+            {
+                "Profile",
+                "Role_Club",
+                !string.IsNullOrEmpty(user.Name.FirstName) ? $"Club_{user.Name.FirstName.Replace(" ", "")}" : null,
+                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                clubProfile.GorseLabels = string.Join(",", clubLabels);
+                // --- نهاية إضافة Gorse Labels ---
+
                 _context.Clubs.Add(clubProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Club);
 
                 await _context.SaveChangesAsync();
+                _ = _recommendationService.SyncUserAsync(user.Id, clubProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, clubLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Club registered successfully! Please login.");
@@ -288,11 +347,26 @@ namespace SportsInBLL.Services
                     AppUserId = user.Id,
                     Industry = model.Industry
                 };
+                // --- بداية إضافة Gorse Labels للمؤسسة ---
+                var instituteLabels = new List<string>
+            {
+                "Profile",
+                "Role_Institute",
+                !string.IsNullOrEmpty(model.Industry) ? $"Industry_{model.Industry.Replace(" ", "")}" : null,
+                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                instituteProfile.GorseLabels = string.Join(",", instituteLabels);
+                // --- نهاية إضافة Gorse Labels ---
+
 
                 _context.Institutes.Add(instituteProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Institute);
 
                 await _context.SaveChangesAsync();
+                _ = _recommendationService.SyncUserAsync(user.Id, instituteProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, instituteLabels);
+
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Institute registered successfully! Please login.");
@@ -329,6 +403,10 @@ namespace SportsInBLL.Services
                 if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null!);
 
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+                _ = _recommendationService.SyncUserAsync(user.Id, "");
+
+                // مش محتاجين SaveChanges هنا لأن CreateAsync و AddToRoleAsync بيعملوا Save
+
 
                 await transaction.CommitAsync();
 
