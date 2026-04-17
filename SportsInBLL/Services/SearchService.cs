@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using SportsInBLL.DTOs.AdvancedSearch_DTOs;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Interfaces;
@@ -15,18 +16,23 @@ namespace SportsInBLL.Services
     public class SearchService : ISearchService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly UserManager<AppUser> _userManager;
 
-        public SearchService(IUnitOfWork unitOfWork)
+        public SearchService(IUnitOfWork unitOfWork,UserManager<AppUser> userManager)
         {
             _unitOfWork = unitOfWork;
+            _userManager = userManager;
         }
 
         public async Task<PagedResultDto<SearchResultDto>> ExploreUsersAsync(SearchFilterDto filter, int pageNumber = 1, int pageSize = 10)
         {
             try
             {
-                // 1. Initialize Base Query & Include ALL Profile Types
-                var query = _unitOfWork.GetRepository<AppUser>().GetQueryable();
+                var adminUsers = await _userManager.GetUsersInRoleAsync("Admin");
+                var adminIds = adminUsers.Select(a => a.Id).ToList();
+                // 1. Initialize Base Query & Include ALL Profile Types without Admin
+                var query = _unitOfWork.GetRepository<AppUser>().GetQueryable()
+                                       .Where(u => !adminIds.Contains(u.Id));
                 // 2. --- DYNAMIC FILTERING LOGIC ---
 
                 // Filter by Name
@@ -34,8 +40,8 @@ namespace SportsInBLL.Services
                 {
                     var searchTerm = filter.Query.ToLower();
                     query = query.Where(u => u.Name != null &&
-                                             (u.Name.FirstName.ToLower().Contains(searchTerm) ||
-                                              u.Name.SecondName.ToLower().Contains(searchTerm)));
+                                             (( u.Name.FirstName != null && u.Name.FirstName.ToLower().Contains(searchTerm)) ||
+                                              (u.Name.SecondName != null && u.Name.SecondName.ToLower().Contains(searchTerm))));
                 }
 
                 // Filter by Location
