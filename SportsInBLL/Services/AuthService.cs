@@ -10,10 +10,10 @@ using SportsInBLL.Interfaces;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Enums;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using SportsInDAL.Data.Entities.Enums;
 
 
 namespace SportsInBLL.Services
@@ -87,17 +87,44 @@ namespace SportsInBLL.Services
 
                 // --- بداية إضافة Gorse Labels للاعب ---
                 var playerLabels = new List<string>
-            {
-                "Profile",
-                "Role_Player", // وحدنا الـ Role
-                $"Sport_{model.SportName.ToString()}", // ضفنا Sport_
-                $"Gender_{model.Gender.ToString()}", // ضفنا Gender_
-                $"Club_{model.Club.ToString()}",
-                !string.IsNullOrEmpty(model.Position) ? $"Position_{model.Position.Replace(" ", "")}" : null, // ضفنا Position_
-                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
-            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+                {
+                    "Profile",
+                    "Role_Player", // وحدنا الـ Role
+                    $"Sport_{model.SportName.ToString()}", // ضفنا Sport_
+                    $"Gender_{model.Gender.ToString()}", // ضفنا Gender_
+                    $"Club_{model.Club.ToString()}",
+                    !string.IsNullOrEmpty(model.Position) ? $"Position_{model.Position.Replace(" ", "")}" : null, // ضفنا Position_
+                    !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+                }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+                // 1. Age Labels (اللاعب بياخد ليبل Any + فئته العمرية فقط)
+                playerLabels.Add("Age_Any");
+                if (model.Age <= 16) playerLabels.Add("Age_U16");
+                else if (model.Age <= 18) playerLabels.Add("Age_U18");
+                else if (model.Age <= 21) playerLabels.Add("Age_U21");
+                else if (model.Age <= 24) playerLabels.Add("Age_22_24");
+                else if (model.Age <= 28) playerLabels.Add("Age_25_28");
+                else if (model.Age <= 32) playerLabels.Add("Age_29_32");
+                else playerLabels.Add("Age_Veteran");
 
-                playerProfile.GorseLabels = string.Join(",", playerLabels);
+                // 2. Height Labels (اللاعب بياخد ليبل Any + فئة طوله فقط)
+                playerLabels.Add("Height_Any");
+                if (model.Height < 170) playerLabels.Add("Height_Under170");
+                else if (model.Height <= 179) playerLabels.Add("Height_170_179");
+                else if (model.Height <= 189) playerLabels.Add("Height_180_189");
+                else if (model.Height <= 199) playerLabels.Add("Height_190_199");
+                else playerLabels.Add("Height_Over200");
+
+                // 3. Weight Labels (اللاعب بياخد ليبل Any + فئة وزنه فقط)
+                playerLabels.Add("Weight_Any");
+                if (model.Weight < 65) playerLabels.Add("Weight_Under65");
+                else if (model.Weight <= 74) playerLabels.Add("Weight_65_74");
+                else if (model.Weight <= 84) playerLabels.Add("Weight_75_84");
+                else if (model.Weight <= 94) playerLabels.Add("Weight_85_94");
+                else playerLabels.Add("Weight_Over95");
+
+                // فلترة الليبلز الفاضية (null) ودمجها
+                var finalLabels = playerLabels.Where(l => !string.IsNullOrEmpty(l)).ToList();
+                playerProfile.GorseLabels = string.Join(",", finalLabels);
                 // --- نهاية إضافة Gorse Labels ---
 
                 _context.Players.Add(playerProfile);
@@ -107,7 +134,7 @@ namespace SportsInBLL.Services
 
                 // Commit transaction if all steps succeeded
                 _ = _recommendationService.SyncUserAsync(user.Id, playerProfile.GorseLabels);
-                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, playerLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile", "Player" }, playerLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Player registered successfully! Please login.");
@@ -139,7 +166,7 @@ namespace SportsInBLL.Services
                     Location = model.Location,
                     Gender = model.Gender,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl   
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
@@ -155,16 +182,58 @@ namespace SportsInBLL.Services
                 };
                 // --- بداية إضافة Gorse Labels للمدرب ---
                 var coachLabels = new List<string>
-            {
-                "Profile",
-                "Role_Coach",
-                $"Sport_{model.SportName.ToString()}",
-                $"Club_{model.Club.ToString()}",
-                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
-            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+                {
+                    "Profile",
+                    "Role_Coach",
+                    $"Sport_{model.SportName.ToString()}",
+                    $"Club_{model.Club.ToString()}",
+                    !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null,
+                    // 1. التخصص (Specialization) مطابق بالمللي للكشاف
+                    !string.IsNullOrWhiteSpace(model.Specialist) ? $"Specialization_{model.Specialist.Trim().Replace(" ", "")}" : null
+                }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                if (model.CertificationsIds != null && model.CertificationsIds.Any())
+                {
+                    // هنجيب أسامي الشهادات من الداتا بيز (تأكدي من اسم جدول الـ Certifications عندك)
+                    var certNames = await _context.Certifications
+                                                  .Where(c => model.CertificationsIds.Contains(c.Id))
+                                                  .Select(c => c.Name) // تأكدي إن اسم الكولوم Name أو Title حسب اللي عندك
+                                                  .ToListAsync();
+
+                    foreach (var certName in certNames)
+                    {
+                        if (!string.IsNullOrWhiteSpace(certName))
+                        {
+                            coachLabels.Add($"Cert_{certName.Trim().Replace(" ", "")}");
+                        }
+                    }
+                }
+                // --- Age Labels ---
+                coachLabels.Add("Age_Any");
+                int age = model.Age;
+                if (age <= 16) coachLabels.Add("Age_U16");
+                else if (age <= 18) coachLabels.Add("Age_U18");
+                else if (age <= 21) coachLabels.Add("Age_U21");
+                else if (age <= 24) coachLabels.Add("Age_22_24");
+                else if (age <= 28) coachLabels.Add("Age_25_28");
+                else if (age <= 32) coachLabels.Add("Age_29_32");
+                else coachLabels.Add("Age_Veteran");
 
 
-                coachProfile.GorseLabels = string.Join(",", coachLabels);
+                // --- Experience Labels (تطابق اللوجيك بتاعك بالظبط) ---
+                coachLabels.Add("Experience_Any"); // الجوكر عشان لو الكشاف محددش خبرة
+                int exp = model.YearsOfExperience;
+
+                if (exp < 3)
+                    coachLabels.Add("Experience_Beginner"); // أقل من 3 سنين
+                else if (exp <= 7)
+                    coachLabels.Add("Experience_Intermediate"); // من 3 لـ 7 سنين
+                else
+                    coachLabels.Add("Experience_Expert"); // أكتر من 7 سنين
+
+                // فلترة الليبلز الفاضية (null) ودمجها
+                var finalLabels = coachLabels.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                coachProfile.GorseLabels = string.Join(",", finalLabels);
                 // --- نهاية إضافة Gorse Labels ---
 
                 _context.Coaches.Add(coachProfile);
@@ -172,7 +241,7 @@ namespace SportsInBLL.Services
 
                 await _context.SaveChangesAsync();
                 _ = _recommendationService.SyncUserAsync(user.Id, coachProfile.GorseLabels);
-                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, coachLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile", "Coach" }, coachLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Coach registered successfully! Please login.");
@@ -203,7 +272,7 @@ namespace SportsInBLL.Services
                     Location = model.Location,
                     Gender = model.Gender,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl 
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
@@ -214,18 +283,42 @@ namespace SportsInBLL.Services
                     AppUserId = user.Id,
                     Experience_Years = model.YearsOfExperience,
                     SportType = model.SportName,
-                   // NumberOfPlayer = model.NumberOfPlayer
+                    // NumberOfPlayer = model.NumberOfPlayer
                 };
                 // --- بداية إضافة Gorse Labels للكشاف ---
                 var scoutLabels = new List<string>
-            {
-                "Profile",
-                "Role_Scout",
-                $"Sport_{model.SportName.ToString()}",
-                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
-            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+                {
+                    "Profile",
+                    "Role_Scout",
+                    $"Sport_{model.SportName.ToString()}",
+                    !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+                }.Where(l => !string.IsNullOrEmpty(l)).ToList();
 
-                scoutProfile.GorseLabels = string.Join(",", scoutLabels);
+                // --- Age Labels (نفس تقسيمة اللاعب والمدرب بالظبط) ---
+                scoutLabels.Add("Age_Any");
+                int age = model.Age;
+                if (age <= 16) scoutLabels.Add("Age_U16");
+                else if (age <= 18) scoutLabels.Add("Age_U18");
+                else if (age <= 21) scoutLabels.Add("Age_U21");
+                else if (age <= 24) scoutLabels.Add("Age_22_24");
+                else if (age <= 28) scoutLabels.Add("Age_25_28");
+                else if (age <= 32) scoutLabels.Add("Age_29_32");
+                else scoutLabels.Add("Age_Veteran");
+
+                // --- Experience Labels (تطابق اللوجيك بتاع الفرص) ---
+                scoutLabels.Add("Experience_Any");
+                int exp = model.YearsOfExperience;
+
+                if (exp < 3)
+                    scoutLabels.Add("Experience_Beginner"); // أقل من 3 سنين
+                else if (exp <= 7)
+                    scoutLabels.Add("Experience_Intermediate"); // من 3 لـ 7 سنين
+                else
+                    scoutLabels.Add("Experience_Expert"); // أكتر من 7 سنين
+
+                // فلترة الليبلز الفاضية (null) ودمجها
+                var finalLabels = scoutLabels.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                scoutProfile.GorseLabels = string.Join(",", finalLabels);
                 // --- نهاية إضافة Gorse Labels ---
 
                 _context.Scouts.Add(scoutProfile);
@@ -233,7 +326,7 @@ namespace SportsInBLL.Services
 
                 await _context.SaveChangesAsync();
                 _ = _recommendationService.SyncUserAsync(user.Id, scoutProfile.GorseLabels);
-                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, scoutLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile", "Scout" }, scoutLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Scout registered successfully! Please login.");
@@ -270,7 +363,7 @@ namespace SportsInBLL.Services
                     UserName = model.Email,
                     Location = model.Location,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl 
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
@@ -336,7 +429,7 @@ namespace SportsInBLL.Services
                     UserName = model.Email,
                     Location = model.Location,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl 
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
@@ -396,7 +489,7 @@ namespace SportsInBLL.Services
                     Location = model.Location,
                     Gender = model.Gender,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl   
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);

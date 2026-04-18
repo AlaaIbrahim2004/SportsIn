@@ -8,7 +8,6 @@ using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Opportunities;
 using SportsInDAL.Data.Entities.Profile;
 using SportsInDAL.Repositories;
-using System.Runtime.Intrinsics.Arm;
 
 namespace SportsInBLL.Services
 {
@@ -255,7 +254,7 @@ namespace SportsInBLL.Services
                         EndDate = o.EndDate,
                         SportTypeId = o.SportTypeId,
                         uploadedMediaUrl = o.MediaUrl,
-                    // 🌟 AI INTEGRATION: Map DB Entity to DTO 🌟
+                        // 🌟 AI INTEGRATION: Map DB Entity to DTO 🌟
                         MatchCriteria = o.MatchCriteria == null ? new OpportunityMatchCriteriaDto() : new OpportunityMatchCriteriaDto
                         {
                             TargetUserType = o.MatchCriteria.TargetUserType,
@@ -339,7 +338,7 @@ namespace SportsInBLL.Services
                 }
 
                 // CompleteAsync will hit the database
-              // var saved = await _unitOfWork.CompleteAsync() > 0;
+                // var saved = await _unitOfWork.CompleteAsync() > 0;
                 if (isSaved)
                 {
                     await _notificationService.SendNotificationAsync(
@@ -603,7 +602,7 @@ namespace SportsInBLL.Services
                 if (sport == null) return false;
 
                 // 2. نجهز الـ Labels الأساسية
-                var labelsList = new List<string> { "opportunity", $"{sport.Name.Replace(" ", "")}" };
+                var labelsList = new List<string> { "opportunity", $"Sport_{sport.Name.Replace(" ", "")}" };
 
                 string? uploadedMediaUrl = null;
 
@@ -630,7 +629,11 @@ namespace SportsInBLL.Services
                 {
                     labelsList.Add("TextOnly");
                 }
-
+                if (model.MatchCriteria != null)
+                {
+                    var criteriaLabels = GenerateGorseLabelsFromCriteria(model.MatchCriteria);
+                    labelsList.AddRange(criteriaLabels);
+                }
                 var opportunity = new Opportunity
                 {
                     Id = Guid.NewGuid(),
@@ -644,7 +647,7 @@ namespace SportsInBLL.Services
                     CreatedAt = DateTime.UtcNow,
                     IsActive = true, // Active by default on creation
                     GorseLabels = string.Join(",", labelsList), // حفظ الـ Labels
-               // 🌟 AI INTEGRATION: Initialize Match Criteria upon creation 🌟
+                                                                // 🌟 AI INTEGRATION: Initialize Match Criteria upon creation 🌟
                     MatchCriteria = new OpportunityMatchCriteria
                     {
                         TargetUserType = model.MatchCriteria?.TargetUserType,
@@ -714,6 +717,128 @@ namespace SportsInBLL.Services
             {
                 return false;
             }
+        }
+
+        private List<string> GenerateGorseLabelsFromCriteria(OpportunityMatchCriteriaDto? criteria)
+        {
+            var labels = new List<string>();
+
+            if (criteria == null) return labels;
+
+            // ==========================================
+            // 1. General Requirements (مطابقة مع الـ Auth)
+            // ==========================================
+            if (!string.IsNullOrWhiteSpace(criteria.TargetUserType))
+                labels.Add($"Role_{criteria.TargetUserType.Trim()}"); // هتطلع: Role_Player
+
+            if (criteria.TargetGender.HasValue)
+                labels.Add($"Gender_{criteria.TargetGender.Value}"); // هتطلع: Gender_Male
+
+            if (!string.IsNullOrWhiteSpace(criteria.TargetLocation))
+                labels.Add($"Location_{criteria.TargetLocation.Trim().Replace(" ", "")}"); // هتطلع: Location_Cairo
+
+            // --- Age Ranges (الفئات العمرية الاحترافية الدقيقة) ---
+            if (!criteria.MinAge.HasValue && !criteria.MaxAge.HasValue)
+            {
+                // الكشاف سايب العمر فاضي، يبقى الفرصة دي لأي حد
+                labels.Add("Age_Any");
+            }
+            else
+            {
+                int min = criteria.MinAge ?? 0;
+                int max = criteria.MaxAge ?? 99;
+
+                if (min <= 16) labels.Add("Age_U16");
+                if (min <= 18 && max >= 17) labels.Add("Age_U18");
+                if (min <= 21 && max >= 19) labels.Add("Age_U21");
+                if (min <= 24 && max >= 22) labels.Add("Age_22_24");
+                if (min <= 28 && max >= 25) labels.Add("Age_25_28");
+                if (min <= 32 && max >= 29) labels.Add("Age_29_32");
+                if (max >= 33) labels.Add("Age_Veteran");
+            }
+
+            // ==========================================
+            // 2. Specific Requirements
+            // ==========================================
+            var userType = criteria.TargetUserType?.Trim().ToLower() ?? "";
+
+            if (userType == "player")
+            {
+                if (!string.IsNullOrWhiteSpace(criteria.TargetPosition))
+                    labels.Add($"Position_{criteria.TargetPosition.Trim().Replace(" ", "")}"); // هتطلع: Position_GK
+
+                if (!string.IsNullOrWhiteSpace(criteria.PreferredClubExperience))
+                    labels.Add($"Club_{criteria.PreferredClubExperience.Trim().Replace(" ", "")}"); // هتطلع: Club_AlAhly
+
+                // --- Height Ranges (فئات الطول الرياضية) ---
+                if (criteria.MinHeight.HasValue || criteria.MaxHeight.HasValue)
+                {
+                    double minH = criteria.MinHeight ?? 0;
+                    double maxH = criteria.MaxHeight ?? 300;
+
+                    if (minH < 170)
+                        labels.Add("Height_Under170");
+
+                    if (minH <= 179 && maxH >= 170)
+                        labels.Add("Height_170_179");
+
+                    if (minH <= 189 && maxH >= 180)
+                        labels.Add("Height_180_189");
+
+                    if (minH <= 199 && maxH >= 190)
+                        labels.Add("Height_190_199");
+
+                    if (maxH >= 200)
+                        labels.Add("Height_Over200");
+                }
+
+                // --- Weight Ranges (فئات الوزن الرياضية) ---
+                if (criteria.MinWeight.HasValue || criteria.MaxWeight.HasValue)
+                {
+                    double minW = criteria.MinWeight ?? 0;
+                    double maxW = criteria.MaxWeight ?? 200;
+
+                    if (minW < 65)
+                        labels.Add("Weight_Under65");
+
+                    if (minW <= 74 && maxW >= 65)
+                        labels.Add("Weight_65_74");
+
+                    if (minW <= 84 && maxW >= 75)
+                        labels.Add("Weight_75_84");
+
+                    if (minW <= 94 && maxW >= 85)
+                        labels.Add("Weight_85_94");
+
+                    if (maxW >= 95)
+                        labels.Add("Weight_Over95");
+                }
+            }
+            else if (userType == "coach" || userType == "scout")
+            {
+                if (!string.IsNullOrWhiteSpace(criteria.TargetSpecialization))
+                    labels.Add($"Specialization_{criteria.TargetSpecialization.Trim().Replace(" ", "")}");
+
+                // --- Experience Years Ranges (سنين الخبرة) ---
+                if (criteria.MinExperienceYears.HasValue)
+                {
+                    int exp = criteria.MinExperienceYears.Value;
+                    if (exp < 3) labels.Add("Experience_Beginner"); // أقل من 3 سنين
+                    else if (exp <= 7) labels.Add("Experience_Intermediate"); // من 3 لـ 7 سنين
+                    else labels.Add("Experience_Expert"); // أكتر من 7 سنين
+                }
+
+                if (!string.IsNullOrWhiteSpace(criteria.RequiredCertifications))
+                {
+                    var certs = criteria.RequiredCertifications.Split(',', StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var cert in certs)
+                    {
+                        labels.Add($"Cert_{cert.Trim().Replace(" ", "")}");
+                    }
+                }
+            }
+
+            return labels;
         }
         public async Task<bool> DeleteOpportunityAsync(Guid opportunityId, string currentUserId)
         {

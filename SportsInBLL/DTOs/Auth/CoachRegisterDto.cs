@@ -1,14 +1,9 @@
 ﻿using SportsInDAL.Data.Entities.Enums;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace SportsInBLL.DTOs
 {
-   public class CoachRegisterDto:BaseRegisterDto
+    public class CoachRegisterDto : BaseRegisterDto
     {
         [Required(ErrorMessage = "First name is required.")]
         [StringLength(50, ErrorMessage = "First name cannot exceed 50 characters.")]
@@ -28,6 +23,12 @@ namespace SportsInBLL.DTOs
         // --- الإضافات الجديدة للمدرب بناءً على طلبك ---
         [Required(ErrorMessage = "Gender is required.")]
         public Gender Gender { get; set; }
-        public bool Club { get; set; } // (Nullable - اختياري)
+        public bool Club { get; set; } // (Nullable)
+
+        public string Specialist { get; set; } = null!; // 
+        public List<int>? CertificationsIds { get; set; } // 
+        public string? CurrentClubName { get; set; }
+        public int Age { get; set; }
+
     }
 }
