@@ -11,6 +11,7 @@ using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Enums.Payments;
 using SportsInDAL.Data.Entities.Payments;
+using SportsInDAL.Data.Entities.VideoAnalysis;
 using SportsInDAL.Repositories;
 
 namespace SportsInBLL.Services
@@ -60,6 +61,16 @@ namespace SportsInBLL.Services
             }
             else if (dto.TargetType == TransactionTarget.VideoAnalysis)
             {
+                bool exists = await _unitOfWork.GetRepository<DrillAnalysis>().GetQueryable().AnyAsync(a => a.Id == dto.TargetId && !a.IsDeleted) ||
+                               await _unitOfWork.GetRepository<PlayerDrillAnalysis>().GetQueryable().AnyAsync(a => a.Id == dto.TargetId && !a.IsDeleted) ||
+                               await _unitOfWork.GetRepository<DribblingDrillAnalysis>().GetQueryable().AnyAsync(a => a.Id == dto.TargetId && !a.IsDeleted) ||
+                               await _unitOfWork.GetRepository<MatchAnalysis>().GetQueryable().AnyAsync(a => a.Id == dto.TargetId && !a.IsDeleted);
+
+                if (!exists)
+                {
+                    return null;
+                }
+
                 amount = 100;
             }
 
@@ -99,7 +110,7 @@ namespace SportsInBLL.Services
                         break;
 
                     case TransactionTarget.VideoAnalysis:
-                        await ActivateVideoAnalysisAsync(userId, dto.TargetId);
+                        result = await ActivateVideoAnalysisAsync(userId, dto.TargetId);
                         break;
                 }
 
@@ -214,11 +225,15 @@ namespace SportsInBLL.Services
             var orderId = fullPayload["obj"]?["order"]?["id"]?.ToString();
             var gatewayTransactionId = fullPayload["obj"]?["id"]?.ToString();
 
-            var transaction = await _unitOfWork.GetRepository<Transaction>().GetQueryable()
+            var transactionRepo = _unitOfWork.GetRepository<Transaction>();
+            var transaction = await transactionRepo.GetQueryable()
                 .FirstOrDefaultAsync(t => t.GatewayTransactionId == orderId);
 
-            if (transaction == null) return AuthResponseDto.Failure("Transaction record not found in local database.");
-            if (transaction.Status == TransactionStatus.Completed) return AuthResponseDto.Success("Payment already processed.");
+            if (transaction == null)
+                return AuthResponseDto.Failure("The Transaction is not found in local database.");
+
+            if (transaction.Status == TransactionStatus.Completed)
+                return AuthResponseDto.Success("Payment already processed.");
 
             AuthResponseDto activationResult = AuthResponseDto.Success("");
 
@@ -237,7 +252,7 @@ namespace SportsInBLL.Services
                     break;
 
                 case TransactionTarget.VideoAnalysis:
-                    await ActivateVideoAnalysisAsync(transaction.AppUserId, Guid.Parse(transaction.TargetId));
+                    activationResult = await ActivateVideoAnalysisAsync(transaction.AppUserId, Guid.Parse(transaction.TargetId));
                     break;
             }
 
@@ -248,6 +263,7 @@ namespace SportsInBLL.Services
 
             transaction.Status = TransactionStatus.Completed;
             transaction.GatewayTransactionId = gatewayTransactionId;
+            transactionRepo.Update(transaction);
 
             await LogPaymentActivityAsync(transaction, "Payment Success via Gateway");
 
@@ -306,7 +322,8 @@ namespace SportsInBLL.Services
 
         public async Task<AuthResponseDto> ManuallyActivatePaymentAsync(string orderId)
         {
-            var transaction = await _unitOfWork.GetRepository<Transaction>().GetQueryable()
+            var transactionRepo = _unitOfWork.GetRepository<Transaction>();
+            var transaction = await transactionRepo.GetQueryable()
                 .FirstOrDefaultAsync(t => t.GatewayTransactionId == orderId);
 
             if (transaction == null)
@@ -332,7 +349,7 @@ namespace SportsInBLL.Services
                     break;
 
                 case TransactionTarget.VideoAnalysis:
-                    await ActivateVideoAnalysisAsync(transaction.AppUserId, Guid.Parse(transaction.TargetId));
+                    activationResult = await ActivateVideoAnalysisAsync(transaction.AppUserId, Guid.Parse(transaction.TargetId));
                     break;
             }
 
@@ -342,6 +359,9 @@ namespace SportsInBLL.Services
             }
 
             transaction.Status = TransactionStatus.Completed;
+
+            transactionRepo.Update(transaction);
+
             await LogPaymentActivityAsync(transaction, "Manual Activation by Admin");
 
             await _unitOfWork.CompleteAsync();
@@ -375,9 +395,41 @@ namespace SportsInBLL.Services
                 : AuthResponseDto.Failure("Failed to save activation changes.");
         }
 
-        private async Task ActivateVideoAnalysisAsync(string userId, Guid targetId) { /*  */ }
+        private async Task<AuthResponseDto> ActivateVideoAnalysisAsync(string userId, Guid analysisId)
+        {
+            var drillRepo = _unitOfWork.GetRepository<DrillAnalysis>();
+            var playerRepo = _unitOfWork.GetRepository<PlayerDrillAnalysis>();
+            var dribbleRepo = _unitOfWork.GetRepository<DribblingDrillAnalysis>();
+            var matchRepo = _unitOfWork.GetRepository<MatchAnalysis>();
 
+            var drill = await drillRepo.GetQueryable().FirstOrDefaultAsync(a => a.Id == analysisId && !a.IsDeleted);
+            if (drill != null) { drill.IsPaid = true; drillRepo.Update(drill); return await LogAndComplete(drill.Id, "Goalkeeper"); }
 
+            var player = await playerRepo.GetQueryable().FirstOrDefaultAsync(a => a.Id == analysisId && !a.IsDeleted);
+            if (player != null) { player.IsPaid = true; playerRepo.Update(player); return await LogAndComplete(player.Id, "Passing"); }
+
+            var dribble = await dribbleRepo.GetQueryable().FirstOrDefaultAsync(a => a.Id == analysisId && !a.IsDeleted);
+            if (dribble != null) { dribble.IsPaid = true; dribbleRepo.Update(dribble); return await LogAndComplete(dribble.Id, "Dribbling"); }
+
+            var match = await matchRepo.GetQueryable().FirstOrDefaultAsync(a => a.Id == analysisId && !a.IsDeleted);
+            if (match != null) { match.IsPaid = true; matchRepo.Update(match); return await LogAndComplete(match.Id, "Match"); }
+
+            return AuthResponseDto.Failure("Analysis record not found or was deleted.");
+
+            async Task<AuthResponseDto> LogAndComplete(Guid id, string type)
+            {
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(new ActivityLog
+                {
+                    ActionType = ActivityAction.Payment,
+                    EntityType = ActivityEntity.VideoAnalysis,
+                    EntityId = id.ToString(),
+                    AppUserId = userId,
+                    AdditionalInfo = $"Paid Activation for {type} analysis"
+                });
+                await _unitOfWork.CompleteAsync();
+                return AuthResponseDto.Success($"{type} analysis activated.");
+            }
+        }
 
         public async Task<UserCurrentSubscriptionDetailsDto?> GetUserCurrentSubscriptionAsync(string userId)
         {
