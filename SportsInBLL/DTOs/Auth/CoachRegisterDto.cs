@@ -32,5 +32,6 @@ namespace SportsInBLL.DTOs
 
         public string Specialist { get; set; } = null!; // 
         public List<int>? CertificationsIds { get; set; } // 
+        public string? CurrentClubName { get; set; } 
     }
 }
