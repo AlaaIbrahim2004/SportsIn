@@ -13,6 +13,8 @@ namespace SportsInDAL.Data.Entities
         public int Age { get; set; }
         public AppUser ApplicationUser { get; set; } = null!;
         public string AppUserId { get; set; } = null!;
+
+        public string ? CurrentClubName { get; set; }
         #region Recommendation
         public string? GorseLabels { get; set; }
         #endregion

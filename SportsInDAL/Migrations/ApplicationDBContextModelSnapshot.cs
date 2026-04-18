@@ -895,6 +895,9 @@ namespace SportsInDAL.Migrations
                     b.Property<bool>("Club")
                         .HasColumnType("bit");
 
+                    b.Property<string>("CurrentClubName")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("Experience_Years")
                         .HasColumnType("int");
 
@@ -1573,6 +1576,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<bool>("Club")
                         .HasColumnType("bit");
+
+                    b.Property<string>("CurrentClubName")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("GorseLabels")
                         .HasColumnType("nvarchar(max)");

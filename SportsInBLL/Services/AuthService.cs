@@ -82,7 +82,8 @@ namespace SportsInBLL.Services
                     SportType = model.SportName,
                     Age = model.Age,
                     Position = model.Position,
-                    Club = model.Club
+                    Club = model.Club,
+                    CurrentClubName = model.CurrentClubName
                 };
 
                 // --- بداية إضافة Gorse Labels للاعب ---
@@ -151,6 +152,7 @@ namespace SportsInBLL.Services
                     Experience_Years = model.YearsOfExperience,
                     SportType = model.SportName,
                     Specialist = model.Specialist,
+                    CurrentClubName = model.CurrentClubName,
                     CoachCertifications = model.CertificationsIds?.Select(id => new CoachCertification
                     {
                         CertificationId = id
