@@ -93,10 +93,10 @@ namespace SportsInBLL.Services
                     "Role_Player", // وحدنا الـ Role
                     $"Sport_{model.SportName.ToString()}", // ضفنا Sport_
                     $"Gender_{model.Gender.ToString()}", // ضفنا Gender_
-                    $"Club_{model.Club.ToString()}",
+                    $"HasClub_{model.Club.ToString()}",
                     !string.IsNullOrEmpty(model.Position) ? $"Position_{model.Position.Replace(" ", "")}" : null, // ضفنا Position_
-                    !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
-                }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+                    !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null,
+                    !string.IsNullOrWhiteSpace(model.CurrentClubName) ? $"Club_{model.CurrentClubName.Trim().Replace(" ", "")}" : null                }.Where(l => !string.IsNullOrEmpty(l)).ToList();
                 // 1. Age Labels (اللاعب بياخد ليبل Any + فئته العمرية فقط)
                 playerLabels.Add("Age_Any");
                 if (model.Age <= 16) playerLabels.Add("Age_U16");
