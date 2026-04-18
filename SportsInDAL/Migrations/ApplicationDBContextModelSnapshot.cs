@@ -650,6 +650,68 @@ namespace SportsInDAL.Migrations
                         .IsUnique();
 
                     b.ToTable("Certifications");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "CAF Pro"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "CAF A"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "CAF B"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "CAF C"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "UEFA Pro"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "UEFA A"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "UEFA B"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "FIFA Diploma"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Name = "Fitness Coach Certification"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Name = "Goalkeeper Coach Certification"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Name = "Sports Nutritionist"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Name = "First Aid / CPR"
+                        });
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Chat.ChatGroup", b =>
@@ -832,6 +894,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<bool>("Club")
                         .HasColumnType("bit");
+
+                    b.Property<string>("CurrentClubName")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("Experience_Years")
                         .HasColumnType("int");
@@ -1511,6 +1576,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<bool>("Club")
                         .HasColumnType("bit");
+
+                    b.Property<string>("CurrentClubName")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("GorseLabels")
                         .HasColumnType("nvarchar(max)");

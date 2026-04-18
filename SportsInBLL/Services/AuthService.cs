@@ -82,7 +82,8 @@ namespace SportsInBLL.Services
                     SportType = model.SportName,
                     Age = model.Age,
                     Position = model.Position,
-                    Club = model.Club
+                    Club = model.Club,
+                    CurrentClubName = model.CurrentClubName
                 };
 
                 // --- بداية إضافة Gorse Labels للاعب ---
@@ -177,7 +178,12 @@ namespace SportsInBLL.Services
                     AppUserId = user.Id,
                     Experience_Years = model.YearsOfExperience,
                     SportType = model.SportName,
-                    //Specialist = model.Specialist,
+                    Specialist = model.Specialist,
+                    CurrentClubName = model.CurrentClubName,
+                    CoachCertifications = model.CertificationsIds?.Select(id => new CoachCertification
+                    {
+                        CertificationId = id
+                    }).ToList() ?? new List<CoachCertification>(),
                     Club = model.Club
                 };
                 // --- بداية إضافة Gorse Labels للمدرب ---
@@ -237,6 +243,7 @@ namespace SportsInBLL.Services
                 // --- نهاية إضافة Gorse Labels ---
 
                 _context.Coaches.Add(coachProfile);
+
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Coach);
 
                 await _context.SaveChangesAsync();
