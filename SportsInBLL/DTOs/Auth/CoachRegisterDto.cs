@@ -28,6 +28,9 @@ namespace SportsInBLL.DTOs
         // --- الإضافات الجديدة للمدرب بناءً على طلبك ---
         [Required(ErrorMessage = "Gender is required.")]
         public Gender Gender { get; set; }
-        public bool Club { get; set; } // (Nullable - اختياري)
+        public bool Club { get; set; } // (Nullable)
+
+        public string Specialist { get; set; } = null!; // 
+        public List<int>? CertificationsIds { get; set; } // 
     }
 }
