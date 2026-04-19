@@ -24,5 +24,11 @@ namespace SportsInBLL.DTOs.OpportunityDtos
         // Current status: "Pending", "Accepted", "Rejected"
         public string Status { get; set; } = null!;
 
+        public string Gender { get; set; }=null!;
+        public string City { get; set; } = null!;
+
+        //This list will contain the specific chips (Position, Age, Exp, etc.)
+        public List<string> MatchInsights { get; set; } = new List<string>();
+
     }
 }
