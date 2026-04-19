@@ -14,5 +14,7 @@ namespace SportsInBLL.Interfaces
         Task SendFeedbackAsync(string feedbackType, string userId, string itemId, ActivityEntity entityType, ActivityAction actionType);
         Task DeleteFeedbackAsync(string feedbackType, string userId, string itemId, ActivityEntity entityType);
 
+        Task<List<string>> GetItemNeighborsAsync(string itemId, string category, int count = 100);
+
     }
 }

@@ -2658,7 +2658,7 @@ namespace SportsInDAL.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.OwnsOne("SportsInDAL.Data.Entities.OpportunityMatchCriteria", "MatchCriteria", b1 =>
+                    b.OwnsOne("SportsInDAL.Data.Entities.Opportunities.OpportunityMatchCriteria", "MatchCriteria", b1 =>
                         {
                             b1.Property<Guid>("OpportunityId")
                                 .HasColumnType("uniqueidentifier");

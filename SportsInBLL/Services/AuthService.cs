@@ -184,7 +184,8 @@ namespace SportsInBLL.Services
                     {
                         CertificationId = id
                     }).ToList() ?? new List<CoachCertification>(),
-                    Club = model.Club
+                    Club = model.Club,
+                    Age = model.Age
                 };
                 // --- بداية إضافة Gorse Labels للمدرب ---
                 var coachLabels = new List<string>
@@ -290,6 +291,7 @@ namespace SportsInBLL.Services
                     AppUserId = user.Id,
                     Experience_Years = model.YearsOfExperience,
                     SportType = model.SportName,
+                    Age= model.Age,
                     // NumberOfPlayer = model.NumberOfPlayer
                 };
                 // --- بداية إضافة Gorse Labels للكشاف ---

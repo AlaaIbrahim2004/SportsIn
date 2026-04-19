@@ -23,6 +23,7 @@ namespace SportsInBLL.Interfaces
         Task<PagedResultDto<OpportunityReadDto>> GetTargetOpportunitiesAsync(string targetId, int pageNumber, int pageSize);
         Task<PagedResultDto<OpportunityReadDto>> GetPublisherActiveOpportunitiesAsync(string userId, int pageNumber, int pageSize);
         Task<PagedResultDto<OpportunityReadDto>> GetPublisherInactiveOpportunitiesAsync(string userId, int pageNumber, int pageSize);
+        Task<PagedResultDto<OpportunityApplicationDto>> GetRecommendedCandidatesAsync(Guid opportunityId,int pageNumber = 1,int pageSize = 10);
     }
     /// <summary>
     /// Retrieves full detailed information for a specific opportunity.

@@ -190,6 +190,31 @@ namespace SportsInBLL.Services
             return new List<string>();
         }
 
+        public async Task<List<string>> GetItemNeighborsAsync(string itemId, string category, int count = 100)
+        {
+            try
+            {
+                // Gorse naming convention for opportunities
+                string formattedId = $"opp_{itemId}";
+
+                // Endpoint: /api/item/{id}/neighbors?category={cat}&n={count}
+                var response = await _httpClient.GetAsync($"/api/item/{formattedId}/neighbors?category={category}&n={count}");
+
+                if (response.IsSuccessStatusCode)
+                {
+                    return await response.Content.ReadFromJsonAsync<List<string>>() ?? new List<string>();
+                }
+
+                _logger.LogWarning($"Gorse API returned {response.StatusCode} for item {itemId}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error fetching neighbors from Gorse for {itemId}");
+            }
+
+            return new List<string>();
+        }
+
         // ==========================================
         // HELPER CLASSES
         // ==========================================
