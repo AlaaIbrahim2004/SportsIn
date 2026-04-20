@@ -991,16 +991,24 @@ namespace SportsInBLL.Services
         #endregion
 
 
-        public async Task<PagedResultDto<OpportunityApplicationDto>> GetRecommendedCandidatesAsync(Guid opportunityId, int pageNumber = 1, int pageSize = 10)
+        public async Task<PagedResultDto<OpportunityApplicationDto>> GetRecommendedCandidatesAsync(Guid opportunityId, string currentUserId, int pageNumber = 1, int pageSize = 10)
         {
+            try
+
+            { 
             // 1. Fetch Opportunity and its Criteria
             var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
                 .Include(o => o.MatchCriteria)
+                .Include(o => o.Applications) // Include applications to potentially exclude already applied users
                 .AsNoTracking()
                 .FirstOrDefaultAsync(o => o.Id == opportunityId);
 
-            if (opportunity == null)
-                return new PagedResultDto<OpportunityApplicationDto> { PageNumber = pageNumber, PageSize = pageSize };
+                if (opportunity == null || opportunity.PublisherId != currentUserId)
+                {
+                    return new PagedResultDto<OpportunityApplicationDto> { PageNumber = pageNumber, PageSize = pageSize };
+                }
+
+              
 
             // 2. Get AI Recommendations (Top 100)
             var recommendedIds = await _recommendationService.GetItemNeighborsAsync(opportunityId.ToString(), "profile", 100);
@@ -1064,7 +1072,12 @@ namespace SportsInBLL.Services
                     query = query.Where(u => (u.PlayerProfile != null && u.PlayerProfile.Age <= criteria.MaxAge.Value) ||
                                              (u.CoachProfile != null && u.CoachProfile.Age <= criteria.MaxAge.Value));
                 }
-            }
+
+                    if (criteria.TargetGender.HasValue)
+                    {
+                        query = query.Where(u => u.Gender == criteria.TargetGender.Value);
+                    }
+                }
 
             // 4. Execute, Sort by AI Rank, and Paginate
             var filteredCandidates = await query.ToListAsync();
@@ -1075,6 +1088,7 @@ namespace SportsInBLL.Services
                 .Take(pageSize)
                .Select(u =>
                {
+                   var userApplication = opportunity.Applications.FirstOrDefault(a => a.ApplicantId == u.Id);
                    var dto = new OpportunityApplicationDto
                    {
                        ApplicantId = u.Id,
@@ -1083,6 +1097,8 @@ namespace SportsInBLL.Services
                        ApplicantType = u.PlayerProfile != null ? "Player" : "Coach",
                        Gender = u.Gender.ToString(),
                        City = u.Location,
+                       ApplicationId = userApplication != null ? userApplication.Id : Guid.Empty,
+                       Status = userApplication != null ? userApplication.Status : "Not Applied",
                        MatchInsights = new List<string>()
                    };
 
@@ -1128,6 +1144,19 @@ namespace SportsInBLL.Services
                 PageNumber = pageNumber,
                 PageSize = pageSize
             };
+        }
+
+            catch (Exception)
+    {
+               
+                return new PagedResultDto<OpportunityApplicationDto>
+                {
+                    PageNumber = pageNumber,
+                    PageSize = pageSize,
+                    Items = new List<OpportunityApplicationDto>(),
+                    TotalCount = 0
+                };
+            }
         }
 
 
