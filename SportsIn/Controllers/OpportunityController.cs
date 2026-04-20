@@ -236,8 +236,9 @@ namespace SportsInPL.Controllers
                 return BadRequest("Invalid Opportunity ID.");
             }
 
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             // 2. Call the service logic we built (Gorse AI + SQL Filtering)
-            var result = await _opportunityService.GetRecommendedCandidatesAsync(id, pageNumber, pageSize);
+            var result = await _opportunityService.GetRecommendedCandidatesAsync(id, userId!, pageNumber, pageSize);
 
             // 3. Return the paginated result to the mobile app
             if (result == null || !result.Items.Any())
