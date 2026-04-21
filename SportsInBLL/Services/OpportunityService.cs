@@ -490,7 +490,7 @@ namespace SportsInBLL.Services
 
                 if (sport == null) return false;
 
-                var labelsList = new List<string> { "opportunity", $"{sport.Name.Replace(" ", "")}" };
+                var labelsList = new List<string> { "opportunity", $"Sport_{sport.Name.Replace(" ", "")}" };
 
                 if (model.MediaFile != null)
                 {
@@ -518,6 +518,12 @@ namespace SportsInBLL.Services
                 else
                 {
                     labelsList.Add("TextOnly");
+                }
+
+                if (model.MatchCriteria != null)
+                {
+                    var criteriaLabels = GenerateGorseLabelsFromCriteria(model.MatchCriteria);
+                    labelsList.AddRange(criteriaLabels);
                 }
 
                 opportunity.Title = model.Title;
