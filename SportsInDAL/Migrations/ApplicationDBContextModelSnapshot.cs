@@ -1340,9 +1340,6 @@ namespace SportsInDAL.Migrations
                     b.Property<Guid>("OpportunityId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("OpportunityId1")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1353,8 +1350,6 @@ namespace SportsInDAL.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApplicantId");
-
-                    b.HasIndex("OpportunityId1");
 
                     b.HasIndex("OpportunityId", "ApplicantId")
                         .IsUnique()
@@ -2735,14 +2730,10 @@ namespace SportsInDAL.Migrations
                         .IsRequired();
 
                     b.HasOne("SportsInDAL.Data.Entities.Opportunities.Opportunity", "Opportunity")
-                        .WithMany()
+                        .WithMany("Applications")
                         .HasForeignKey("OpportunityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.HasOne("SportsInDAL.Data.Entities.Opportunities.Opportunity", null)
-                        .WithMany("Applications")
-                        .HasForeignKey("OpportunityId1");
 
                     b.Navigation("Applicant");
 
