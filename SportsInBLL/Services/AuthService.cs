@@ -1,4 +1,7 @@
-﻿using Google.Apis.Auth;
+﻿using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -11,9 +14,6 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
 
 
 namespace SportsInBLL.Services
@@ -291,7 +291,7 @@ namespace SportsInBLL.Services
                     AppUserId = user.Id,
                     Experience_Years = model.YearsOfExperience,
                     SportType = model.SportName,
-                    Age= model.Age,
+                    Age = model.Age,
                     // NumberOfPlayer = model.NumberOfPlayer
                 };
                 // --- بداية إضافة Gorse Labels للكشاف ---
@@ -685,6 +685,9 @@ namespace SportsInBLL.Services
             return AuthResponseDto.FromIdentityResult(result, null);
         }
 
+
+
+
         // --- 13. فانكشن اللوجين بجوجل (نسخة الموبايل) ---
         public async Task<AuthResponseDto> GoogleLoginAsync(string idToken)
         {
@@ -717,6 +720,23 @@ namespace SportsInBLL.Services
                 return AuthResponseDto.Failure("Invalid Google token.", ex.Message);
             }
 
+
+            // ★★★ اللوجيك الذكي لاستخراج الاسم بأي طريقة ممكنة ★★★
+            string fName = payload.GivenName;
+            string lName = payload.FamilyName;
+
+            // إذا لم يرسل جوجل الاسم الأول مفصولاً، نحاول استخراجه من الاسم الكامل
+            if (string.IsNullOrWhiteSpace(fName) && !string.IsNullOrWhiteSpace(payload.Name))
+            {
+                var nameParts = payload.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                fName = nameParts.Length > 0 ? nameParts[0] : "";
+                lName = nameParts.Length > 1 ? string.Join(" ", nameParts.Skip(1)) : "";
+            }
+
+            fName ??= "";
+            lName ??= "";
+
+
             // 3. التوكن سليم، نشوف اليوزر ده عندنا ولا لأ
             var user = await _userManager.FindByEmailAsync(payload.Email);
 
@@ -727,10 +747,11 @@ namespace SportsInBLL.Services
                 {
                     Email = payload.Email,
                     UserName = payload.Email,
-                    Name = new Name { FirstName = payload.GivenName ?? "", SecondName = payload.FamilyName ?? "" },
+                    Name = new Name { FirstName = fName, SecondName = lName }, //{ FirstName = payload.GivenName ?? "", SecondName = payload.FamilyName ?? "" }
                     EmailConfirmed = true, // جاي من جوجل فاكيد confirmed
-                    IsAgree = true // بنفترض إنه موافق
-                };
+                    IsAgree = true,
+                    Location = "Not Specified"
+                };
 
                 var result = await _userManager.CreateAsync(user);
                 if (!result.Succeeded)
@@ -742,6 +763,34 @@ namespace SportsInBLL.Services
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
                 _ = _recommendationService.SyncUserAsync(user.Id, "");
             }
+            else
+            {
+                // --- سيناريو 2: يوزر موجود (تحديث بياناته لو كانت ناقصة) ---
+                bool needsUpdate = false;
+                var currentFirstName = user.Name?.FirstName ?? "";
+                var currentSecondName = user.Name?.SecondName ?? "";
+
+                if (string.IsNullOrWhiteSpace(currentFirstName) && !string.IsNullOrWhiteSpace(fName))
+                {
+                    currentFirstName = fName;
+                    needsUpdate = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(currentSecondName) && !string.IsNullOrWhiteSpace(lName))
+                {
+                    currentSecondName = lName;
+                    needsUpdate = true;
+                }
+
+                if (needsUpdate)
+                {
+                    // إعادة تعيين كائن الـ Name بالكامل لضمان تتبع EF Core للتعديل
+                    user.Name = new Name { FirstName = currentFirstName, SecondName = currentSecondName };
+                    await _userManager.UpdateAsync(user);
+                }
+            }
+
+
 
             // --- سيناريو 2: يوزر موجود أو يوزر جديد (الاتنين واحد) ---
 
@@ -764,6 +813,9 @@ namespace SportsInBLL.Services
                 ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
             };
         }
+
+
+
 
         // --- 14. فانكشن التحقق من كود "نسيت الباسورد" (للفلاتر) ---
         public async Task<AuthResponseDto> VerifyPasswordResetCodeAsync(VerifyCodeDto model)
