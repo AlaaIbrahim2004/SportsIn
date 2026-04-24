@@ -1,13 +1,12 @@
-﻿using Microsoft.AspNetCore.SignalR;
+﻿using FirebaseAdmin.Messaging;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.Notifications;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.Hubs;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
-using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Notifications;
 using SportsInDAL.Repositories;
@@ -16,18 +15,18 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Notification = SportsInDAL.Data.Entities.Notifications.Notification;
 
 namespace SportsInBLL.Services
 {
     /// <summary>
-    /// Centralized Notification Service.
-    /// Handles saving to the database and broadcasting via SignalR in one atomic operation.
+    /// Enterprise-Level Notification Service integrating DB Persistence, SignalR (In-App), and Firebase (Push).
     /// </summary>
     public class NotificationService : INotificationService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IHubContext<NotificationHub> _hubContext;
-        private readonly ILogger<NotificationService> _logger; //Added Logger for error tracking
+        private readonly ILogger<NotificationService> _logger;
 
         public NotificationService(
             IUnitOfWork unitOfWork,
@@ -39,7 +38,7 @@ namespace SportsInBLL.Services
             _logger = logger;
         }
 
-        // --- 1. Send Notification ---
+        // --- 1. Send Notification (SignalR + FCM) ---
         public async Task<bool> SendNotificationAsync(
             List<string> receiverIds,
             string? senderId,
@@ -52,15 +51,17 @@ namespace SportsInBLL.Services
             {
                 if (receiverIds == null || !receiverIds.Any()) return false;
 
-                //Business Rule: Prevent duplicates to avoid sending multiple notifications to the same person
                 var uniqueReceiverIds = receiverIds.Distinct().ToList();
                 var notifications = new List<Notification>();
+
+                // Determine if this notification requires user action (e.g., Accept/Reject)
+                bool requiresAction = type == NotificationType.ConnectionRequest;
+                string? actionStatus = requiresAction ? "Pending" : null;
 
                 // 1. Prepare Entities for DB insertion
                 foreach (var receiverId in uniqueReceiverIds)
                 {
-                    // Prevent sending a notification to the user who triggered the action
-                    if (receiverId == senderId) continue;
+                    if (receiverId == senderId) continue; // Prevent self-notification
 
                     notifications.Add(new Notification
                     {
@@ -70,15 +71,19 @@ namespace SportsInBLL.Services
                         Body = body,
                         Type = type,
                         RelatedEntityId = relatedEntityId,
+                        RequiresAction = requiresAction,
+                        ActionStatus = actionStatus,
                         CreatedAt = DateTime.UtcNow,
-                        IsRead = false
+                        IsRead = false,
+                        IsDeleted = false
                     });
                 }
 
-                // If the sender was only sending to themselves, the list will be empty. No need to hit the DB.
+                var sender = !string.IsNullOrEmpty(senderId) ? await _unitOfWork.GetRepository<AppUser>().GetByIdAsync(senderId) : null;
+
                 if (!notifications.Any()) return true;
 
-                // 2. Save to Database (Persistence)
+                // 2. Save to Database
                 var repo = _unitOfWork.GetRepository<Notification>();
                 foreach (var notif in notifications)
                 {
@@ -87,69 +92,61 @@ namespace SportsInBLL.Services
 
                 var saved = await _unitOfWork.CompleteAsync() > 0;
 
-                // 3. Broadcast Real-time via SignalR (If saved successfully)
                 if (saved)
                 {
-                    // Fetch Sender Details to populate the DTO for the Mobile UI Avatar
-                    string? senderName = "System";
-                    string? senderImage = null;
-
-                    if (!string.IsNullOrEmpty(senderId))
-                    {
-                        var sender = await _unitOfWork.GetRepository<AppUser>().GetByIdAsync(senderId);
-                        if (sender != null)
-                        {
-                            senderName = sender.Name?.FirstName + " " + sender.Name?.SecondName;
-                            senderImage = sender.ProfilePicture;
-                        }
-                    }
-
-                    // Broadcast to each receiver individually
-                    foreach (var notif in notifications)
-                    {
-                        var dto = new NotificationDto
-                        {
-                            Id = notif.Id,
-                            Title = notif.Title,
-                            Body = notif.Body,
-                            Type = notif.Type.ToString(), // Convert Enum to String for mobile ease of use
-                            RelatedEntityId = notif.RelatedEntityId,
-                            IsRead = notif.IsRead,
-                            CreatedAt = notif.CreatedAt,
-                            SenderId = notif.SenderId,
-                            SenderName = senderName,
-                            SenderImage = senderImage
-                        };
-
-                        // Broadcast event to the specific user's active connections
-                        await _hubContext.Clients.User(notif.AppUserId).SendAsync("ReceiveNotification", dto);
-                    }
+                    // 3. Broadcast via SignalR & FCM
+                    await BroadcastNotificationsAsync(notifications, sender);
                 }
 
                 return saved;
             }
             catch (Exception ex)
             {
-                //Catch and log the error for tracking purposes
                 _logger.LogError(ex, "Error occurred while sending notification. Type: {Type}", type);
                 return false;
             }
         }
 
-        // --- 2. Retrieve Notifications (For Mobile App) ---
-        public async Task<PagedResultDto<NotificationDto>> GetUserNotificationsAsync(string userId, string? category = null, int pageNumber = 1, int pageSize = 20)
+        // --- 2. Delete/Revoke Notifications (E.g., Unlike, Delete Post/Course) ---
+        public async Task<bool> DeleteRelatedNotificationsAsync(string relatedEntityId, NotificationType type, string? senderId = null)
         {
             try
             {
                 var query = _unitOfWork.GetRepository<Notification>().GetQueryable()
-                    .Where(n => n.AppUserId == userId);
+                    .Where(n => n.RelatedEntityId == relatedEntityId && n.Type == type && !n.IsDeleted);
+               
+                if (!string.IsNullOrEmpty(senderId))
+                {
+                    query = query.Where(n => n.SenderId == senderId);
+                    if (query == null) return false;
+                }
 
-                // Apply filtering based on Mobile UI Tabs (Recent, Requests, Reactions, Opportunities)
+                // High-performance bulk soft-delete using EF Core 7+ ExecuteUpdateAsync
+                await query.ExecuteUpdateAsync(s => s.SetProperty(n => n.IsDeleted, true));
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error deleting related notifications for Entity: {EntityId}", relatedEntityId);
+                return false;
+            }
+        }
+
+        // --- 3. Retrieve Notifications (For Mobile App) ---
+        public async Task<PagedResultDto<NotificationDto>> GetUserNotificationsAsync(string userId, string? category = null, int pageNumber = 1, int pageSize = 20)
+        {
+            try
+            {
+                // Exclude soft-deleted notifications
+                var query = _unitOfWork.GetRepository<Notification>().GetQueryable()
+                    .Where(n => n.AppUserId == userId && !n.IsDeleted);
+
+                // Apply filtering based on Mobile UI Tabs
                 if (!string.IsNullOrWhiteSpace(category))
                 {
                     var lowerCategory = category.ToLower();
 
-                    // Exact Match (==) is used because n.Type is an Enum (Integer), not a String.
                     if (lowerCategory == "requests")
                     {
                         query = query.Where(n => n.Type == NotificationType.ConnectionRequest ||
@@ -169,9 +166,21 @@ namespace SportsInBLL.Services
                                                  n.Type == NotificationType.OpportunityAccepted ||
                                                  n.Type == NotificationType.OpportunityRejected);
                     }
+                    // NEW: Courses Category
+                    else if (lowerCategory == "courses")
+                    {
+                        query = query.Where(n => n.Type == NotificationType.CoursePublished ||
+                                                 n.Type == NotificationType.CoursePurchased ||
+                                                 n.Type == NotificationType.CourseLessonAdded);
+                    }
+                    // NEW: Analysis Category
+                    else if (lowerCategory == "analysis")
+                    {
+                        query = query.Where(n => n.Type == NotificationType.AnalysisCompleted ||
+                                                 n.Type == NotificationType.AnalysisFailed);
+                    }
                     else if (lowerCategory == "recent")
                     {
-                        // Filter for notifications created within the last 24 hours (Today)
                         var past24Hours = DateTime.UtcNow.AddDays(-1);
                         query = query.Where(n => n.CreatedAt >= past24Hours);
                     }
@@ -193,9 +202,10 @@ namespace SportsInBLL.Services
                         IsRead = n.IsRead,
                         CreatedAt = n.CreatedAt,
                         SenderId = n.SenderId,
-                        // Left Join happens automatically via EF Core projection
                         SenderName = n.Sender != null ? $"{n.Sender.Name.FirstName} {n.Sender.Name.SecondName}" : "System",
-                        SenderImage = n.Sender != null ? n.Sender.ProfilePicture : null
+                        SenderImage = n.Sender != null ? n.Sender.ProfilePicture : null,
+                        RequiresAction = n.RequiresAction,
+                        ActionStatus = n.ActionStatus
                     })
                     .ToListAsync();
 
@@ -209,35 +219,25 @@ namespace SportsInBLL.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error occurred while retrieving notifications for User: {UserId}", userId);
-                // Return an empty list instead of throwing a 500 error to the mobile app
-                return new PagedResultDto<NotificationDto>
-                {
-                    Items = new List<NotificationDto>(),
-                    TotalCount = 0,
-                    PageNumber = pageNumber,
-                    PageSize = pageSize
-                };
+                _logger.LogError(ex, "Error retrieving notifications for User: {UserId}", userId);
+                return new PagedResultDto<NotificationDto> { Items = new List<NotificationDto>(), PageNumber = pageNumber, PageSize = pageSize };
             }
         }
 
-        // --- 3. Update Notification Status ---
         public async Task<bool> MarkAsReadAsync(Guid notificationId, string userId)
         {
             try
             {
-                var notification = await _unitOfWork.GetRepository<Notification>().GetQueryable()
-                    .FirstOrDefaultAsync(n => n.Id == notificationId && n.AppUserId == userId && !n.IsRead);
+                // High-performance bulk update for a single record
+                var updated = await _unitOfWork.GetRepository<Notification>().GetQueryable()
+                    .Where(n => n.Id == notificationId && n.AppUserId == userId && !n.IsRead)
+                    .ExecuteUpdateAsync(s => s.SetProperty(n => n.IsRead, true));
 
-                if (notification == null) return false;
-
-                notification.IsRead = true;
-                _unitOfWork.GetRepository<Notification>().Update(notification);
-                return await _unitOfWork.CompleteAsync() > 0;
+                return updated > 0;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error marking notification {NotificationId} as read for User {UserId}", notificationId, userId);
+                _logger.LogError(ex, "Error marking notification {NotificationId} as read", notificationId);
                 return false;
             }
         }
@@ -246,8 +246,7 @@ namespace SportsInBLL.Services
         {
             try
             {
-                // Bulk update using ExecuteUpdateAsync for massive performance gain
-                var updatedRows = await _unitOfWork.GetRepository<Notification>().GetQueryable()
+                await _unitOfWork.GetRepository<Notification>().GetQueryable()
                     .Where(n => n.AppUserId == userId && !n.IsRead)
                     .ExecuteUpdateAsync(s => s.SetProperty(n => n.IsRead, true));
 
@@ -265,13 +264,160 @@ namespace SportsInBLL.Services
             try
             {
                 return await _unitOfWork.GetRepository<Notification>().GetQueryable()
-                    .CountAsync(n => n.AppUserId == userId && !n.IsRead);
+                    .CountAsync(n => n.AppUserId == userId && !n.IsRead && !n.IsDeleted);
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        // ==========================================
+        // PRIVATE HELPER METHODS (SignalR & Firebase)
+        // ==========================================
+
+        // الميثود دي هتناديها من فوق كدة:
+        // await BroadcastNotificationsAsync(notificationsToSave, sender);
+
+        private async Task BroadcastNotificationsAsync(List<Notification> notifications, AppUser? sender)
+        {
+            if (notifications == null || !notifications.Any()) return;
+
+            // --- 1. SignalR Broadcast (In-App) ---
+            try
+            {
+                string senderName = sender != null ? $"{sender.Name.FirstName} {sender.Name.SecondName}" : "System";
+                string? senderImage = sender?.ProfilePicture;
+
+                foreach (var notif in notifications)
+                {
+                    var dto = new NotificationDto
+                    {
+                        Id = notif.Id,
+                        Title = notif.Title,
+                        Body = notif.Body,
+                        Type = notif.Type.ToString(),
+                        RelatedEntityId = notif.RelatedEntityId,
+                        IsRead = notif.IsRead,
+                        CreatedAt = notif.CreatedAt,
+                        RequiresAction = notif.RequiresAction,
+                        ActionStatus = notif.ActionStatus,
+                        SenderId = notif.SenderId,
+                        SenderName = senderName,
+                        SenderImage = senderImage
+                    };
+
+                    await _hubContext.Clients.User(notif.AppUserId).SendAsync("ReceiveNotification", dto);
+                }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error getting unread notification count for User {UserId}", userId);
-                return 0;
+                _logger.LogError(ex, "[SignalR] Failed to broadcast real-time notifications.");
             }
-        } 
+
+            // --- 2. Firebase Cloud Messaging (Push Notifications) ---
+            try
+            {
+                // بنسحب الـ IDs بتاعة المستقبلين من اللستة اللي إنت باعتها
+                var receiverIds = notifications.Select(n => n.AppUserId).Distinct().ToList();
+
+                // بناخد أول إشعار عشان نطلع منه الداتا للفايربيز (لأنهم كلهم نفس الـ Title والـ Body)
+                var sampleNotif = notifications.First();
+
+                var deviceTokens = await _unitOfWork.GetRepository<UserDeviceToken>().GetQueryable()
+                    .Where(t => receiverIds.Contains(t.AppUserId))
+                    .Select(t => t.Token)
+                    .ToListAsync();
+
+                if (deviceTokens.Any())
+                {
+                    var message = new MulticastMessage()
+                    {
+                        Tokens = deviceTokens,
+                        Notification = new FirebaseAdmin.Messaging.Notification
+                        {
+                            Title = sampleNotif.Title,
+                            Body = sampleNotif.Body
+                        },
+                        Data = new Dictionary<string, string>
+                {
+                    { "Type", sampleNotif.Type.ToString() },
+                    { "RelatedEntityId", sampleNotif.RelatedEntityId ?? "" }
+                }
+                    };
+
+                    var response = await FirebaseMessaging.DefaultInstance.SendEachForMulticastAsync(message);
+
+                    if (response.FailureCount > 0)
+                        _logger.LogWarning($"[FCM] {response.FailureCount} push notifications failed to send.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[FCM] Critical error while sending push notifications via Firebase.");
+            }
+        }
+
+        // --- Save Device Token ---
+        public async Task<bool> SaveDeviceTokenAsync(string userId, string token, string deviceType)
+        {
+            try
+            {
+                var repo = _unitOfWork.GetRepository<UserDeviceToken>();
+
+                // Check if this physical device token already exists in our database
+                var existingToken = await repo.GetQueryable().FirstOrDefaultAsync(t => t.Token == token);
+
+                if (existingToken != null)
+                {
+                    // If the token exists but belongs to a different user (e.g., another user logged in on the same device),
+                    // we update the AppUserId so notifications go to the new user, not the previous one.
+                    if (existingToken.AppUserId != userId)
+                    {
+                        existingToken.AppUserId = userId;
+                        repo.Update(existingToken);
+                        return await _unitOfWork.CompleteAsync() > 0;
+                    }
+
+                    // Token already exists and is correctly mapped to the current user. No action needed.
+                    return true;
+                }
+
+                // It's a brand new device token, let's persist it.
+                await repo.AddAsync(new UserDeviceToken
+                {
+                    AppUserId = userId,
+                    Token = token,
+                    DeviceType = deviceType
+                });
+
+                return await _unitOfWork.CompleteAsync() > 0;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error saving device token for User {UserId}", userId);
+                return false;
+            }
+        }
+
+        // --- Remove Device Token (For Logout) ---
+        public async Task<bool> RemoveDeviceTokenAsync(string userId, string token)
+        {
+            try
+            {
+               
+                var deletedRows = await _unitOfWork.GetRepository<UserDeviceToken>().GetQueryable()
+                    .Where(t => t.AppUserId == userId && t.Token == token)
+                    .ExecuteDeleteAsync();
+
+                // Return true only if at least one row was actually removed from the DB
+                return deletedRows > 0;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error removing device token for User {UserId}", userId);
+                return false;
+            }
+        }
     }
 }

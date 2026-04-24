@@ -36,8 +36,12 @@ namespace SportsInDAL.Data.Entities.Enums.Notifications
 
 
         AdLike = 15,
-        AdComment = 16
-       
+        AdComment = 16,
+
+        //Analaysis
+        AnalysisCompleted= 17,
+        AnalysisFailed= 18,
+
 
     }
 }

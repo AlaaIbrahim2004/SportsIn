@@ -458,6 +458,12 @@ namespace SportsInBLL.Services
                         type: notifType,
                         relatedEntityId: application.OpportunityId.ToString()
                     );
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(
+                          relatedEntityId: application.OpportunityId.ToString(),
+                          type: NotificationType.OpportunityApplied,
+                          senderId: application.ApplicantId 
+                     );
                 }
 
                 return saved;
@@ -905,6 +911,13 @@ namespace SportsInBLL.Services
                         labels: labels,
                         isHidden: true
                     );
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityNew, null);
+                    
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityApplied, null);
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityAccepted, null);
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityRejected, null);
                 }
 
                 return isSaved;
