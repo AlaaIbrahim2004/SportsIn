@@ -1,16 +1,17 @@
-﻿using System.Net.Http.Json;
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SportsInBLL.DTOs;
 using SportsInBLL.DTOs.Shared;
 using SportsInBLL.DTOs.Video_Analysis;
 using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Enums.Notifications;
 using SportsInDAL.Data.Entities.Enums.Payments;
 using SportsInDAL.Data.Entities.Payments;
 using SportsInDAL.Data.Entities.VideoAnalysis;
 using SportsInDAL.Repositories;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace SportsInBLL.Services
 {
@@ -18,16 +19,18 @@ namespace SportsInBLL.Services
     {
         private readonly HttpClient _httpClient;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly INotificationService _notificationService;
 
         //public decimal AnalysisPrice { get; set; } = 100;
 
-        public VideoAnalysisService(HttpClient httpClient, IUnitOfWork unitOfWork)
+        public VideoAnalysisService(HttpClient httpClient, IUnitOfWork unitOfWork, INotificationService notificationService)
         {
             _httpClient = httpClient;
             _unitOfWork = unitOfWork;
+            _notificationService = notificationService;
             _httpClient.Timeout = TimeSpan.FromMinutes(11);
         }
-
+           
         private async Task<bool> TryConsumeVideoAnalysisCreditAsync(string userId)
         {
             var activeSub = await _unitOfWork.GetRepository<UserSubscription>().GetQueryable()
@@ -139,7 +142,22 @@ namespace SportsInBLL.Services
                 AdditionalInfo = isCoveredByPackage ? "Analysis via Package" : "Awaiting Payment"
             });
 
-            await _unitOfWork.CompleteAsync();
+            //await _unitOfWork.CompleteAsync();
+            // 1. نضرب في الداتا بيز ونتأكد إنها رجعت رقم أكبر من الصفر
+            var isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+            // 2. نبعت الإشعار لصاحب التحليل (اللي مستني النتيجة)
+            if (isSaved)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { analystId }, // 👈 التعديل هنا: الإشعار رايح للمحلل
+                    senderId: analystId, // (ممكن تخليها سيستم أو تسيبها كده حسب ما الفلاتر بيهندل الإشعارات الذاتية)
+                    title: "Analysis Ready! 📊",
+                    body: "The video analysis you requested is completely done.",
+                    type: NotificationType.AnalysisCompleted,
+                    relatedEntityId: drillAnalysis.Id.ToString() // متنساش تغير دي حسب الكيان (player/match/dribbling)
+                );
+            }
 
             return drillAnalysis;
         }
@@ -223,7 +241,21 @@ namespace SportsInBLL.Services
                 AdditionalInfo = isCoveredByPackage ? "Analysis via Package" : "Awaiting Payment"
             });
 
-            await _unitOfWork.CompleteAsync();
+            // 1. نضرب في الداتا بيز ونتأكد إنها رجعت رقم أكبر من الصفر
+            var isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+            // 2. نبعت الإشعار لصاحب التحليل (اللي مستني النتيجة)
+            if (isSaved)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { analystId }, // 👈 التعديل هنا: الإشعار رايح للمحلل
+                    senderId: analystId, // (ممكن تخليها سيستم أو تسيبها كده حسب ما الفلاتر بيهندل الإشعارات الذاتية)
+                    title: "Analysis Ready! 📊",
+                    body: "The video analysis you requested is completely done.",
+                    type: NotificationType.AnalysisCompleted,
+                    relatedEntityId: playerAnalysis.Id.ToString() // متنساش تغير دي حسب الكيان (player/match/dribbling)
+                );
+            }
 
             return playerAnalysis;
         }
@@ -307,7 +339,21 @@ namespace SportsInBLL.Services
                 AdditionalInfo = isCoveredByPackage ? "Analysis via Package" : "Awaiting Payment"
             });
 
-            await _unitOfWork.CompleteAsync();
+            // 1. نضرب في الداتا بيز ونتأكد إنها رجعت رقم أكبر من الصفر
+            var isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+            // 2. نبعت الإشعار لصاحب التحليل (اللي مستني النتيجة)
+            if (isSaved)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { analystId }, // 👈 التعديل هنا: الإشعار رايح للمحلل
+                    senderId: analystId, // (ممكن تخليها سيستم أو تسيبها كده حسب ما الفلاتر بيهندل الإشعارات الذاتية)
+                    title: "Analysis Ready! 📊",
+                    body: "The video analysis you requested is completely done.",
+                    type: NotificationType.AnalysisCompleted,
+                    relatedEntityId: dribblingAnalysis.Id.ToString() // متنساش تغير دي حسب الكيان (player/match/dribbling)
+                );
+            }
 
             return dribblingAnalysis;
         }
@@ -394,7 +440,21 @@ namespace SportsInBLL.Services
                 AdditionalInfo = isCoveredByPackage ? "Analysis via Package" : "Awaiting Payment"
             });
 
-            await _unitOfWork.CompleteAsync();
+            // 1. نضرب في الداتا بيز ونتأكد إنها رجعت رقم أكبر من الصفر
+            var isSaved = await _unitOfWork.CompleteAsync() > 0;
+
+            // 2. نبعت الإشعار لصاحب التحليل (اللي مستني النتيجة)
+            if (isSaved)
+            {
+                await _notificationService.SendNotificationAsync(
+                    receiverIds: new List<string> { analystId }, // 👈 التعديل هنا: الإشعار رايح للمحلل
+                    senderId: analystId, // (ممكن تخليها سيستم أو تسيبها كده حسب ما الفلاتر بيهندل الإشعارات الذاتية)
+                    title: "Analysis Ready! 📊",
+                    body: "The video analysis you requested is completely done.",
+                    type: NotificationType.AnalysisCompleted,
+                    relatedEntityId: matchAnalysis.Id.ToString() // متنساش تغير دي حسب الكيان (player/match/dribbling)
+                );
+            }
 
             return matchAnalysis;
         }
@@ -864,8 +924,18 @@ namespace SportsInBLL.Services
                     AppUserId = transaction.AppUserId,
                     AdditionalInfo = "Paid Analysis Executed via Transaction"
                 });
-
-                await _unitOfWork.CompleteAsync();
+                var isSaved = await _unitOfWork.CompleteAsync() > 0;
+                if (isSaved)
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { transaction.AppUserId },
+                        senderId: transaction.AppUserId,
+                        title: "Analysis Ready! 📊",
+                        body: "Your paid Goalkeeper analysis is completely done.",
+                        type: NotificationType.AnalysisCompleted,
+                        relatedEntityId: analysisId.ToString()
+                    );
+                }
                 return drill;
             }
 
@@ -895,8 +965,18 @@ namespace SportsInBLL.Services
                     AppUserId = transaction.AppUserId,
                     AdditionalInfo = "Paid Analysis Executed via Transaction"
                 });
-
-                await _unitOfWork.CompleteAsync();
+                var isSaved = await _unitOfWork.CompleteAsync() > 0;
+                if (isSaved)
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { transaction.AppUserId },
+                        senderId: transaction.AppUserId,
+                        title: "Analysis Ready! 📊",
+                        body: "Your paid Passing analysis is completely done.",
+                        type: NotificationType.AnalysisCompleted,
+                        relatedEntityId: analysisId.ToString()
+                    );
+                }
                 return player;
             }
 
@@ -932,7 +1012,18 @@ namespace SportsInBLL.Services
                     AdditionalInfo = "Paid Analysis Executed via Transaction"
                 });
 
-                await _unitOfWork.CompleteAsync();
+                var isSaved = await _unitOfWork.CompleteAsync() > 0;
+                if (isSaved)
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { transaction.AppUserId },
+                        senderId: transaction.AppUserId,
+                        title: "Analysis Ready! 📊",
+                        body: "Your paid Dribbling analysis is completely done.",
+                        type: NotificationType.AnalysisCompleted,
+                        relatedEntityId: analysisId.ToString()
+                    );
+                }
                 return dribble;
             }
 
@@ -966,7 +1057,18 @@ namespace SportsInBLL.Services
                     AdditionalInfo = "Paid Analysis Executed via Transaction"
                 });
 
-                await _unitOfWork.CompleteAsync();
+                var isSaved = await _unitOfWork.CompleteAsync() > 0;
+                if (isSaved)
+                {
+                    await _notificationService.SendNotificationAsync(
+                        receiverIds: new List<string> { transaction.AppUserId },
+                        senderId: transaction.AppUserId,
+                        title: "Analysis Ready! 📊",
+                        body: "Your paid Match analysis is completely done.",
+                        type: NotificationType.AnalysisCompleted,
+                        relatedEntityId: analysisId.ToString()
+                    );
+                }
                 return match;
             }
 
@@ -1128,6 +1230,11 @@ namespace SportsInBLL.Services
                     AdditionalInfo = "Analysis soft-deleted by user"
                 });
                 await _unitOfWork.CompleteAsync();
+
+                await _notificationService.DeleteRelatedNotificationsAsync(
+            relatedEntityId: id.ToString(),
+            type: NotificationType.AnalysisCompleted,
+            senderId: userId); 
                 return AuthResponseDto.Success("Analysis deleted successfully.");
             }
 

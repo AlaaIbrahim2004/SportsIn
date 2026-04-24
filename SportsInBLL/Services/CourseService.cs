@@ -305,6 +305,12 @@ namespace SportsInBLL.Services
                 isHidden: true
                 );
 
+                await _notificationService.DeleteRelatedNotificationsAsync(id.ToString(), NotificationType.CoursePublished, null);
+
+                await _notificationService.DeleteRelatedNotificationsAsync(id.ToString(), NotificationType.CoursePurchased, null);
+
+                await _notificationService.DeleteRelatedNotificationsAsync(id.ToString(), NotificationType.CourseLessonAdded, null);
+
                 return AuthResponseDto.Success("Course deleted successfully!");
             }
             else
@@ -1074,6 +1080,11 @@ namespace SportsInBLL.Services
                 Console.WriteLine($"Failed to delete feedback from Gorse: {ex.Message}");
             }
             var result = await _unitOfWork.CompleteAsync();
+
+            if (result > 0)
+            {
+                await _notificationService.DeleteRelatedNotificationsAsync(courseId.ToString(), NotificationType.CoursePurchased, userId);
+            }
             return result > 0 ? AuthResponseDto.Success("Unenrolled successfully.") : AuthResponseDto.Failure("Error.");
         }
 

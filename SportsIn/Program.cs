@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using FirebaseAdmin;
+using Google.Apis.Auth.OAuth2;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -203,6 +205,26 @@ builder.Services.AddSignalR();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<IVideoAnalysisService, VideoAnalysisService>();
 #endregion
+
+// --- Firebase Initialization ---
+var firebaseKeyPath = Path.Combine(Directory.GetCurrentDirectory(), "sportsin-f4786-firebase-adminsdk-fbsvc-b70da369d2.json");
+
+if (File.Exists(firebaseKeyPath))
+{
+    // 1. بنعرف نظام التشغيل (سواء الويندوز بتاعك أو سيرفر Monster) إن ده مسار مفتاح جوجل
+    Environment.SetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS", firebaseKeyPath);
+
+    // 2. بنشغل فايربيز "سادة" من غير أي إعدادات جوه القوسين! هو هيدور على المتغير اللي فوق ويقراه لوحده
+    if (FirebaseApp.DefaultInstance == null)
+    {
+        FirebaseApp.Create();
+        Console.WriteLine("[FIREBASE] Initialized successfully using Environment Variable.");
+    }
+}
+else
+{
+    Console.WriteLine("[FIREBASE WARNING] Service account key file is missing!");
+}
 var app = builder.Build();
 
 
