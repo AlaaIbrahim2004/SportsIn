@@ -5,6 +5,7 @@ using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Profile;
+using SportsInDAL.Data.Entities.VideoAnalysis;
 using SportsInDAL.Repositories;
 
 namespace SportsInBLL.Services
@@ -29,15 +30,16 @@ namespace SportsInBLL.Services
         public async Task<UserProfileDto?> GetProfileAsync(string targetUserId, string currentUserId)
         {
             try
-            {  // 1. Fetch only the core User data first (No Joins yet!)
-                // This is much faster than Including 5 tables
+            {
                 var user = await _userManager.FindByIdAsync(targetUserId);
                 if (user == null) return null;
 
                 var roles = await _userManager.GetRolesAsync(user);
                 var userType = roles.FirstOrDefault() ?? "User";
 
-                // 2. Count Social Stats
+                // 🚨 1. منع الأدمن من الظهور للناس
+                if (userType == "Admin") return null;
+
                 var followers = await _unitOfWork.GetRepository<UserFollower>().GetQueryable()
                     .CountAsync(f => f.TargetId == targetUserId);
 
@@ -47,7 +49,14 @@ namespace SportsInBLL.Services
                 var connections = await _unitOfWork.GetRepository<UserConnection>().GetQueryable()
                     .CountAsync(c => c.Status == "Accepted" && (c.SenderId == targetUserId || c.ReceiverId == targetUserId));
 
-                // 3. Check Relationship State with Current User
+                // 🚨 3. حساب عدد الناس اللي حللهم (استخدمنا نفس فكرة موديول التحليل)
+                var q1 = _unitOfWork.GetRepository<DrillAnalysis>().GetQueryable().Where(a => a.CreatedByUserId == targetUserId && !a.IsDeleted).Select(a => a.UserId);
+                var q2 = _unitOfWork.GetRepository<PlayerDrillAnalysis>().GetQueryable().Where(a => a.CreatedByUserId == targetUserId && !a.IsDeleted).Select(a => a.UserId);
+                var q3 = _unitOfWork.GetRepository<DribblingDrillAnalysis>().GetQueryable().Where(a => a.CreatedByUserId == targetUserId && !a.IsDeleted).Select(a => a.UserId);
+                var q4 = _unitOfWork.GetRepository<MatchAnalysis>().GetQueryable().Where(a => a.CreatedByUserId == targetUserId && !a.IsDeleted).Select(a => a.UserId);
+
+                var analyzedCount = await q1.Union(q2).Union(q3).Union(q4).Distinct().CountAsync();
+
                 var isFollowed = await _unitOfWork.GetRepository<UserFollower>().GetQueryable()
                     .AnyAsync(f => f.ObserverId == currentUserId && f.TargetId == targetUserId);
 
@@ -55,7 +64,18 @@ namespace SportsInBLL.Services
                     .FirstOrDefaultAsync(c => (c.SenderId == currentUserId && c.ReceiverId == targetUserId) ||
                                               (c.SenderId == targetUserId && c.ReceiverId == currentUserId));
 
-                // 4. Map to Flat DTO
+                // 🚨 2. تظبيط حالة الكونيكشن للـ UI
+                string? connectionStatus = null;
+                if (conn != null)
+                {
+                    if (conn.Status == "Accepted")
+                        connectionStatus = "Accepted";
+                    else if (conn.Status == "Pending")
+                        connectionStatus = conn.SenderId == currentUserId ? "Pending_Sent" : "Pending_Received";
+                    else
+                        connectionStatus = conn.Status;
+                }
+
                 var dto = new UserProfileDto
                 {
                     UserId = user.Id,
@@ -66,12 +86,12 @@ namespace SportsInBLL.Services
                     FollowersCount = FormatCount(followers),
                     FollowingCount = FormatCount(following),
                     ConnectionsCount = FormatCount(connections),
+                    AnalyzedPeopleCount = FormatCount(analyzedCount), 
                     IsOwner = targetUserId == currentUserId,
                     IsFollowedByMe = isFollowed,
-                    ConnectionStatus = conn?.Status
+                    ConnectionStatus = connectionStatus
                 };
 
-                // 5. THE PERFORMANCE FIX: Only load the specific profile needed based on the Role
                 await LoadSpecificProfileDataAsync(user, dto, userType);
 
                 return dto;
@@ -162,7 +182,13 @@ namespace SportsInBLL.Services
                     .FirstOrDefaultAsync(u => u.Id == userId);
                 if (user == null) return false;
 
-                // Handle Name Splitting: Split by first space
+                var roles = await _userManager.GetRolesAsync(user);
+                var userType = roles.FirstOrDefault() ?? "User";
+
+              
+                if (userType == "Admin") return false;
+
+                // Handle Name Splitting
                 if (!string.IsNullOrWhiteSpace(model.FullName))
                 {
                     var nameParts = model.FullName.Trim().Split(' ', 2);
@@ -170,11 +196,14 @@ namespace SportsInBLL.Services
                     user.Name.SecondName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
                 }
 
-                //user.Location = model.Location ?? user.Location; 
                 user.Bio = model.Bio ?? user.Bio;
-                user.Gender = model.Gender;
 
-                // 3. Handle Profile Picture Upload via Cloudinary
+                if (userType != "Club" && userType != "Institute")
+                {
+                    user.Gender = model.Gender;
+                }
+
+                // 3. Handle Profile Picture Upload
                 if (model.ProfileImage != null)
                 {
                     var uploadedUrl = await _cloudinaryService.UploadImageAsync(model.ProfileImage);
@@ -189,10 +218,7 @@ namespace SportsInBLL.Services
                 }
 
                 _unitOfWork.GetRepository<AppUser>().Update(user);
-
                 // 2. Update Role-Specific Sub-table AND get new labels
-                var roles = await _userManager.GetRolesAsync(user);
-                var userType = roles.FirstOrDefault() ?? "Other";
 
                 // ★★★ هنا الدالة بقت بترجع الـ Labels الجديدة وبتاخد الـ user object
                 var newLabels = await UpdateSpecificProfileTableAsync(userId, model, userType, user);
