@@ -1,7 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
-using Google.Apis.Auth;
+﻿using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +11,9 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 
 
 namespace SportsInBLL.Services
@@ -194,6 +194,7 @@ namespace SportsInBLL.Services
                     "Role_Coach",
                     $"Sport_{model.SportName.ToString()}",
                     $"Club_{model.Club.ToString()}",
+                    $"Gender_{user.Gender.ToString()}",
                     !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null,
                     // 1. التخصص (Specialization) مطابق بالمللي للكشاف
                     !string.IsNullOrWhiteSpace(model.Specialist) ? $"Specialization_{model.Specialist.Trim().Replace(" ", "")}" : null
@@ -300,6 +301,7 @@ namespace SportsInBLL.Services
                     "Profile",
                     "Role_Scout",
                     $"Sport_{model.SportName.ToString()}",
+                    $"Gender_{user.Gender.ToString()}",
                     !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
                 }.Where(l => !string.IsNullOrEmpty(l)).ToList();
 
