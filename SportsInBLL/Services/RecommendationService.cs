@@ -32,6 +32,7 @@ namespace SportsInBLL.Services
             {
                 _httpClient.DefaultRequestHeaders.Add("X-API-Key", apiKey);
             }
+            _httpClient.DefaultRequestHeaders.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
         }
 
         // ==========================================
@@ -187,6 +188,53 @@ namespace SportsInBLL.Services
                 _logger.LogError(ex, "[Gorse] Failed to get popular items.");
             }
 
+            return new List<string>();
+        }
+
+        public async Task<List<string>> GetItemNeighborsAsync(string itemId, string category, int count = 100)
+        {
+
+            // Gorse naming convention for opportunities
+            string formattedId = $"opp_{itemId}";
+            string targetUrl = $"/api/item/{formattedId}/neighbors?category={category}&n={count}";
+
+            try
+            {
+              
+              
+
+                // Endpoint: /api/item/{id}/neighbors?category={cat}&n={count}
+                var response = await _httpClient.GetAsync(targetUrl);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    // return await response.Content.ReadFromJsonAsync<List<string>>() ?? new List<string>();
+                    //var neighborsObjects = await response.Content.ReadFromJsonAsync<List<GorseItemResponse>>();
+                    //return neighborsObjects?.Select(x => x.ItemId).ToList() ?? new List<string>();
+
+                    // 1. نقرأ الرد كـ String عادي جداً
+                    var jsonString = await response.Content.ReadAsStringAsync();
+
+                    // 2. نحوله لـ JSON Document عشان نقرأ منه اللي إحنا عايزينه بس
+                    using var document = System.Text.Json.JsonDocument.Parse(jsonString);
+
+                    // 3. نلف على المصفوفة اللي راجعة ونسحب قيمة "Id" من كل عنصر
+                    var ids = document.RootElement.EnumerateArray()
+                        .Select(element => element.GetProperty("Id").GetString())
+                        .Where(id => !string.IsNullOrEmpty(id))
+                        .ToList();
+                    // طباعة للتأكد
+                    Console.WriteLine($"\n[GORSE RETURNED]: {string.Join(", ", ids)}\n");
+                    return ids!;
+                }
+
+                var errorDetail = await response.Content.ReadAsStringAsync();
+                _logger.LogCritical($"[GORSE ERROR] URL: {_httpClient.BaseAddress}{targetUrl} | Status: {response.StatusCode} | Detail: {errorDetail}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"[CONNECTION ERROR] Failed to hit: {_httpClient.BaseAddress}{targetUrl}");
+            }
             return new List<string>();
         }
 

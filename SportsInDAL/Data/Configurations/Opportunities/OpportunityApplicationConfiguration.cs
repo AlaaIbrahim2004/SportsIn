@@ -40,7 +40,7 @@ namespace SportsInDAL.Data.Configurations.Opportunities
             //   5.Relationships & Delete Behavior
             // Cascade Delete: If an Opportunity is deleted, its applications are useless.
             builder.HasOne(ap => ap.Opportunity)
-                   .WithMany()
+                   .WithMany(o=>o.Applications)
                    .HasForeignKey(ap => ap.OpportunityId)
                    .OnDelete(DeleteBehavior.Cascade);
 

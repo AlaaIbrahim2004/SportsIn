@@ -16,5 +16,8 @@ namespace SportsInBLL.Interfaces
         Task<bool> MarkAsReadAsync(Guid notificationId, string userId);
         Task<bool> MarkAllAsReadAsync(string userId);
         Task<int> GetUnreadCountAsync(string userId);
+        Task<bool> DeleteRelatedNotificationsAsync(string relatedEntityId, NotificationType type, string? senderId = null);
+        Task<bool> SaveDeviceTokenAsync(string userId, string token, string deviceType);
+        Task<bool> RemoveDeviceTokenAsync(string userId, string token);
     }
 }

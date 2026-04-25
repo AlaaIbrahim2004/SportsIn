@@ -208,6 +208,9 @@ namespace SportsInBLL.Services
             });
 
             await _unitOfWork.CompleteAsync();
+
+            await _notificationService.DeleteRelatedNotificationsAsync(adId.ToString(), NotificationType.AdLike, null);
+            await _notificationService.DeleteRelatedNotificationsAsync(adId.ToString(), NotificationType.AdComment, null);
             return AuthResponseDto.Success("Advertisement and all associated data deleted successfully.");
         }
 
@@ -596,6 +599,10 @@ namespace SportsInBLL.Services
                     relatedEntityId: adId.ToString()                    
                 );
             }
+            else if (result > 0 && action == ActivityAction.Unlike && ad.AppUserId != userId)
+            {
+                await _notificationService.DeleteRelatedNotificationsAsync(adId.ToString(), NotificationType.AdLike, userId);
+            }
 
             return AuthResponseDto.Success(message);
         }
@@ -682,7 +689,14 @@ namespace SportsInBLL.Services
                 ParentEntityId = comment.AdvertisementId.ToString()
             });
 
-            await _unitOfWork.CompleteAsync();
+           var result = await _unitOfWork.CompleteAsync();
+
+            if (result > 0)
+            {
+                // 👇 السطر السحري: مسح إشعار الكومنت من عند صاحب الإعلان
+                await _notificationService.DeleteRelatedNotificationsAsync(comment.AdvertisementId.ToString(), NotificationType.AdComment, userId);
+
+            }
             return AuthResponseDto.Success("Comment deleted successfully.");
         }
 

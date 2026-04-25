@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SportsInBLL.DTOs.Notifications;
 using SportsInBLL.Interfaces;
 using System;
 using System.Security.Claims;
@@ -78,6 +79,70 @@ namespace SportsInPL.Controllers
 
             var count = await _notificationService.GetUnreadCountAsync(userId);
             return Ok(new { unreadCount = count });
+        }
+
+        [HttpPost("save-device-token")]
+        public async Task<IActionResult> SaveDeviceToken([FromBody] DeviceTokenDto dto)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+            var result = await _notificationService.SaveDeviceTokenAsync(userId, dto.Token, dto.DeviceType);
+
+            if (result)
+                return Ok(new { message = "Device token saved successfully." });
+
+            return BadRequest("Failed to save device token.");
+        }
+        [HttpDelete("remove-device-token/{token}")]
+        public async Task<IActionResult> RemoveDeviceToken(string token)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+            var result = await _notificationService.RemoveDeviceTokenAsync(userId, token);
+            if (result)
+                return Ok(new { message = "Device token removed successfully." });
+
+            return NotFound(new { message = "Token not found or already removed." });
+
+        }
+
+
+        [HttpPost("test-firebase-connection")]
+        [AllowAnonymous] // عشان تجرب من غير Login
+        public async Task<IActionResult> TestFirebaseConnection([FromBody] string realToken)
+        {
+            try
+            {
+                var message = new FirebaseAdmin.Messaging.Message()
+                {
+                    Token = realToken, // التوكن الحقيقي اللي زميلك بعته
+                    Notification = new FirebaseAdmin.Messaging.Notification
+                    {
+                        Title = "SportsIn 🚀",
+                        Body = "Hi Heba!"
+                    }
+                };
+
+                // بنبعت الرسالة
+                string response = await FirebaseAdmin.Messaging.FirebaseMessaging.DefaultInstance.SendAsync(message);
+
+                return Ok(new
+                {
+                    status = "Success ✅",
+                    message = "Delivered successfully",
+                    fcmMessageId = response
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new
+                {
+                    status = "Failed ❌",
+                    error = ex.Message
+                });
+            }
         }
     }
 }

@@ -458,6 +458,12 @@ namespace SportsInBLL.Services
                         type: notifType,
                         relatedEntityId: application.OpportunityId.ToString()
                     );
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(
+                          relatedEntityId: application.OpportunityId.ToString(),
+                          type: NotificationType.OpportunityApplied,
+                          senderId: application.ApplicantId 
+                     );
                 }
 
                 return saved;
@@ -476,6 +482,18 @@ namespace SportsInBLL.Services
                 if (string.IsNullOrWhiteSpace(model.Title)) return false;
                 if (model.SportTypeId <= 0 || model.SportTypeId > 5) return false;
                 if (model.EndDate <= DateTime.UtcNow) return false;
+
+                // 1. Age Validation
+                if (model.MatchCriteria?.MinAge > model.MatchCriteria?.MaxAge)
+                    return false;
+
+                // 2. Height Validation
+                if (model.MatchCriteria?.MinHeight > model.MatchCriteria?.MaxHeight)
+                    return false;
+
+                // 3. Weight Validation
+                if (model.MatchCriteria?.MinWeight > model.MatchCriteria?.MaxWeight)
+                    return false;
 
                 var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == id);
@@ -598,6 +616,18 @@ namespace SportsInBLL.Services
                     return false;
 
                 if (model.EndDate <= DateTime.UtcNow)
+                    return false;
+
+                // 1. Age Validation
+                if (model.MatchCriteria?.MinAge > model.MatchCriteria?.MaxAge)
+                    return false; // 
+
+                // 2. Height Validation
+                if (model.MatchCriteria?.MinHeight > model.MatchCriteria?.MaxHeight)
+                    return false;
+
+                // 3. Weight Validation
+                if (model.MatchCriteria?.MinWeight > model.MatchCriteria?.MaxWeight)
                     return false;
 
                 // 1. نجيب نوع الرياضة عشان الـ Labels
@@ -887,6 +917,13 @@ namespace SportsInBLL.Services
                         labels: labels,
                         isHidden: true
                     );
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityNew, null);
+                    
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityApplied, null);
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityAccepted, null);
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityRejected, null);
                 }
 
                 return isSaved;
@@ -972,6 +1009,187 @@ namespace SportsInBLL.Services
 
         #endregion
 
+
+        public async Task<PagedResultDto<OpportunityApplicationDto>> GetRecommendedCandidatesAsync(Guid opportunityId, string currentUserId, int pageNumber = 1, int pageSize = 10)
+        {
+            try
+
+            {
+                // 1. Fetch Opportunity and its Criteria
+                var opportunity = await _unitOfWork.GetRepository<Opportunity>().GetQueryable()
+                    .Include(o => o.MatchCriteria)
+                    .Include(o => o.Applications) // Include applications to potentially exclude already applied users
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(o => o.Id == opportunityId);
+
+                if (opportunity == null || opportunity.PublisherId != currentUserId)
+                {
+                    return new PagedResultDto<OpportunityApplicationDto> { PageNumber = pageNumber, PageSize = pageSize };
+                }
+
+
+
+                // 2. Get AI Recommendations (Top 100)
+                var recommendedIds = await _recommendationService.GetItemNeighborsAsync(opportunityId.ToString(), "profile", 100);
+                // Mocked Data for Testing (Uncomment for testing without AI)
+                //        var recommendedIds = await _unitOfWork.GetRepository<AppUser>().GetQueryable()
+                //.AsNoTracking()
+                //.Where(u => u.PlayerProfile != null || u.CoachProfile != null)
+                //.OrderByDescending(u => u.CreatedAt) // هات أجدد ناس
+                //.Take(50)
+                //.Select(u => $"profile_{u.Id}") // حولهم للفورمات اللي الكود متوقعه
+                //.ToListAsync();
+                if (!recommendedIds.Any())
+                    return new PagedResultDto<OpportunityApplicationDto> { PageNumber = pageNumber, PageSize = pageSize };
+
+                //var cleanUserIds = recommendedIds.Select(id => id.Replace("profile_", "")).ToList();
+
+                // 1. اطبع اللي راجع من جورس عشان نقطع الشك باليقين
+                Console.WriteLine($"\n[GORSE RETURNED]: {string.Join(", ", recommendedIds)}\n");
+
+                // 2. قص أي Prefix (سواء profile_ أو Player_ أو غيره) وسيب الـ String زي ما هو
+                var cleanUserIds = recommendedIds.Select(id =>
+                {
+                    var parts = id.Split('_');
+                    return parts.Length > 1 ? parts[1] : id;
+                }).Where(id => !string.IsNullOrWhiteSpace(id)).ToList(); // نتأكد بس إنه مش فاضي
+
+                // 3. اطبع الداتا بعد التنضيف عشان تتأكد إنها شبه الـ IDs بتاعة اليوزرز
+                Console.WriteLine($"[CLEANED IDs FOR SQL]: {string.Join(", ", cleanUserIds)}\n");
+
+                // 3. Prepare SQL Query
+                var criteria = opportunity.MatchCriteria;
+                var query = _unitOfWork.GetRepository<AppUser>().GetQueryable()
+                    .AsNoTracking()
+                    // Include profiles to avoid N+1 issues and allow filtering
+                    .Include(u => u.PlayerProfile)
+                    .Include(u => u.CoachProfile)
+                    .Where(u => cleanUserIds.Contains(u.Id));
+
+                query = query.Where(u => (u.PlayerProfile != null && (int)u.PlayerProfile.SportType == opportunity.SportTypeId)
+                             || (u.CoachProfile != null && (int)u.CoachProfile.SportType == opportunity.SportTypeId));
+
+                // --- Dynamic SQL Filtering (Based on Profiles Presence) ---
+                if (criteria != null)
+                {
+                    //A. Filter by Role (Checking Profile existence instead of UserType string)
+                    if (!string.IsNullOrEmpty(criteria.TargetUserType))
+                    {
+                        var target = criteria.TargetUserType.ToLower();
+                        if (target == "player")
+                            query = query.Where(u => u.PlayerProfile != null);
+                        else if (target == "coach")
+                            query = query.Where(u => u.CoachProfile != null);
+                    }
+
+                    //    // B. Filter by Location
+                    if (!string.IsNullOrEmpty(criteria.TargetLocation))
+                        query = query.Where(u => u.Location == criteria.TargetLocation);
+
+                    // C. Filter by Position/Specialization
+                    if (!string.IsNullOrEmpty(criteria.TargetPosition))
+                    {
+                        query = query.Where(u => (u.PlayerProfile != null && u.PlayerProfile.Position == criteria.TargetPosition));
+                    }
+
+                    //D. Filter by Age (Only Player and Coach)
+                    if (criteria.MinAge.HasValue)
+                    {
+                        query = query.Where(u => (u.PlayerProfile != null && u.PlayerProfile.Age >= criteria.MinAge.Value) ||
+                                                 (u.CoachProfile != null && u.CoachProfile.Age >= criteria.MinAge.Value));
+                    }
+
+                    if (criteria.MaxAge.HasValue)
+                    {
+                        query = query.Where(u => (u.PlayerProfile != null && u.PlayerProfile.Age <= criteria.MaxAge.Value) ||
+                                                 (u.CoachProfile != null && u.CoachProfile.Age <= criteria.MaxAge.Value));
+                    }
+
+                    if (criteria.TargetGender.HasValue)
+                    {
+                        query = query.Where(u => u.Gender == criteria.TargetGender.Value);
+                    }
+                }
+
+                // 4. Execute, Sort by AI Rank, and Paginate
+                var filteredCandidates = await query.ToListAsync();
+
+                var items = filteredCandidates
+                    .OrderBy(u => cleanUserIds.IndexOf(u.Id))
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                   .Select(u =>
+                   {
+                       var userApplication = opportunity.Applications.FirstOrDefault(a => a.ApplicantId == u.Id);
+                       var dto = new OpportunityApplicationDto
+                       {
+                           ApplicantId = u.Id,
+                           ApplicantName = $"{u.Name.FirstName} {u.Name.SecondName}",
+                           ProfilePictureUrl = u.ProfilePicture,
+                           ApplicantType = u.PlayerProfile != null ? "Player" : "Coach",
+                           Gender = u.Gender.ToString(),
+                           City = u.Location,
+                           ApplicationId = userApplication != null ? userApplication.Id : Guid.Empty,
+                           Status = userApplication != null ? userApplication.Status : "Not Applied",
+                           MatchInsights = new List<string>()
+                       };
+
+                       // --- Common Insight ---
+                       dto.MatchInsights.Add($"Age: {(u.PlayerProfile?.Age ?? u.CoachProfile?.Age)}");
+
+                       // --- Role-Specific Insights ---
+                       if (u.PlayerProfile != null)
+                       {
+                           if (!string.IsNullOrEmpty(u.PlayerProfile.Position))
+                               dto.MatchInsights.Add($"Pos: {u.PlayerProfile.Position}");
+
+                           if (u.PlayerProfile.Height > 0)
+                               dto.MatchInsights.Add($"Height: {u.PlayerProfile.Height} cm");
+
+                           if (u.PlayerProfile.Weight > 0)
+                               dto.MatchInsights.Add($"Weight: {u.PlayerProfile.Weight} kg");
+                       }
+                       else if (u.CoachProfile != null)
+                       {
+                           if (!string.IsNullOrEmpty(u.CoachProfile.Specialist))
+                               dto.MatchInsights.Add($"Spec: {u.CoachProfile.Specialist}");
+
+                           if (u.CoachProfile.Experience_Years > 0)
+                               dto.MatchInsights.Add($"{u.CoachProfile.Experience_Years}y Exp");
+
+                           if (u.CoachProfile.CoachCertifications != null && u.CoachProfile.CoachCertifications.Any())
+                           {
+
+                               var certsSummary = string.Join(", ", u.CoachProfile.CoachCertifications.Select(c => c.Certification.Name));
+                               dto.MatchInsights.Add($"Certs: {certsSummary}");
+                           }
+                       }
+
+                       return dto;
+                   })
+        .ToList();
+
+                return new PagedResultDto<OpportunityApplicationDto>
+                {
+                    Items = items,
+                    TotalCount = filteredCandidates.Count,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize
+                };
+            }
+
+            catch (Exception)
+            {
+
+                return new PagedResultDto<OpportunityApplicationDto>
+                {
+                    PageNumber = pageNumber,
+                    PageSize = pageSize,
+                    Items = new List<OpportunityApplicationDto>(),
+                    TotalCount = 0
+                };
+            }
+        }
 
 
     }

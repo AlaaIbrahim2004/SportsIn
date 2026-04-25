@@ -33,6 +33,8 @@ namespace SportsInDAL.Data.Entities.Opportunities
         // 🌟 THE ARCHITECTURAL MAGIC: separating AI criteria into its own complex object 🌟
         public virtual OpportunityMatchCriteria MatchCriteria { get; set; } = new OpportunityMatchCriteria();
 
+        public virtual ICollection<OpportunityApplication> Applications { get; set; } = new HashSet<OpportunityApplication>();
+
         #region Recommendation
         public string? GorseLabels { get; set; }
         #endregion

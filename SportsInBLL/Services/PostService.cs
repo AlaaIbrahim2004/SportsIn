@@ -21,7 +21,7 @@ namespace SportsInBLL.Services
         private readonly IRecommendationService _recommendationService;
 
         //public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary,INotificationService notificationService)
-        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary,INotificationService notificationService, IRecommendationService recommendationService)
+        public PostService(IUnitOfWork unitOfWork, ICloudinaryService cloudinary, INotificationService notificationService, IRecommendationService recommendationService)
         {
             _unitOfWork = unitOfWork;
             _cloudinary = cloudinary;
@@ -503,22 +503,22 @@ namespace SportsInBLL.Services
                    SportTypeId = p.SportTypeId,
 
 
-                    VideoDuration = p.VideoDuration,
+                   VideoDuration = p.VideoDuration,
 
 
-                    WatchedTime = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.WatchedTime).FirstOrDefault(),
-                    IsWatched = p.UserProgress.Any(up => up.AppUserId == currentUserId && up.IsWatched),
-                    LastWatchedAt = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => (DateTime?)up.LastWatchedAt).FirstOrDefault(),
-                    VideoZoomScale = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.VideoZoomScale).FirstOrDefault() == 0
+                   WatchedTime = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.WatchedTime).FirstOrDefault(),
+                   IsWatched = p.UserProgress.Any(up => up.AppUserId == currentUserId && up.IsWatched),
+                   LastWatchedAt = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => (DateTime?)up.LastWatchedAt).FirstOrDefault(),
+                   VideoZoomScale = p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.VideoZoomScale).FirstOrDefault() == 0
                      ? 1.0 : p.UserProgress.Where(up => up.AppUserId == currentUserId).Select(up => up.VideoZoomScale).FirstOrDefault(),
 
 
-                    Author = new UserSummaryDto
-                    {
-                        UserId = p.AppUserId,
-                        FullName = $"{p.AppUser.Name.FirstName} {p.AppUser.Name.SecondName}",
-                        ProfilePictureUrl = p.AppUser.ProfilePicture
-                    },
+                   Author = new UserSummaryDto
+                   {
+                       UserId = p.AppUserId,
+                       FullName = $"{p.AppUser.Name.FirstName} {p.AppUser.Name.SecondName}",
+                       ProfilePictureUrl = p.AppUser.ProfilePicture
+                   },
 
                    LikesCount = p.Likes.Count(l => !l.IsDeleted),
                    CommentsCount = p.Comments.Count(c => !c.IsDeleted),
@@ -690,7 +690,8 @@ namespace SportsInBLL.Services
             // 1. إخفاء الـ Item (عملناها الخطوة اللي فاتت)
             await _recommendationService.SyncItemAsync(postId.ToString(), new List<string> { "post" }, new List<string>(), isHidden: true);
 
-
+            await _notificationService.DeleteRelatedNotificationsAsync(postId.ToString(), NotificationType.PostLike, null);
+            await _notificationService.DeleteRelatedNotificationsAsync(postId.ToString(), NotificationType.PostComment, null);
             return AuthResponseDto.Success("Post and all interactions were soft-deleted efficiently.");
         }
 
@@ -824,12 +825,12 @@ namespace SportsInBLL.Services
             if (result > 0 && action == ActivityAction.Like && post.AppUserId != userId)
             {
                 await _notificationService.SendNotificationAsync(
-                    receiverIds: new List<string> { post.AppUserId }, 
-                    senderId: userId,                                
+                    receiverIds: new List<string> { post.AppUserId },
+                    senderId: userId,
                     title: "New Like",
                     body: "Someone liked your post.",
                     type: NotificationType.PostLike,
-                    relatedEntityId: postId.ToString() 
+                    relatedEntityId: postId.ToString()
                 );
             }
 
@@ -843,7 +844,7 @@ namespace SportsInBLL.Services
                     actionType: ActivityAction.Like
                 );
             }
-            else if (action == ActivityAction.Unlike)
+            else if (action == ActivityAction.Unlike && result > 0)
             {
                 await _recommendationService.DeleteFeedbackAsync(
                     feedbackType: "Like",
@@ -851,6 +852,8 @@ namespace SportsInBLL.Services
                     itemId: postId.ToString(),
                     entityType: ActivityEntity.Post
                 );
+
+                await _notificationService.DeleteRelatedNotificationsAsync(postId.ToString(), NotificationType.PostLike, userId);
             }
             return AuthResponseDto.Success(message);
         }
@@ -996,7 +999,7 @@ namespace SportsInBLL.Services
                         "Comment", userId, comment.PostId.ToString(), ActivityEntity.Post);
                 }
 
-
+                await _notificationService.DeleteRelatedNotificationsAsync(comment.PostId.ToString(), NotificationType.PostComment, userId);
                 return AuthResponseDto.Success("Comment deleted successfully.");
             }
             else

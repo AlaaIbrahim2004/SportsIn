@@ -35,5 +35,6 @@ namespace SportsInBLL.DTOs.OpportunityDtos
         public string? TargetSpecialization { get; set; }
         public int? MinExperienceYears { get; set; }
         public string? RequiredCertifications { get; set; }
+        public Gender Gender { get; set; }
     }
 }

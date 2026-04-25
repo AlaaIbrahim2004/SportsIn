@@ -20,5 +20,8 @@ namespace SportsInBLL.DTOs.Notifications
         public string? SenderId { get; set; }
         public string? SenderName { get; set; }
         public string? SenderImage { get; set; }
+
+        public bool RequiresAction { get; set; }
+        public string? ActionStatus { get; set; } // "Pending", "Accepted", "Rejected", null
     }
 }

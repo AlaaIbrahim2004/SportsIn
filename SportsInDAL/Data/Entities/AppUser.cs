@@ -5,6 +5,7 @@ using SportsInDAL.Data.Entities.Chat;
 using SportsInDAL.Data.Entities.chatbot;
 using SportsInDAL.Data.Entities.Courses;
 using SportsInDAL.Data.Entities.Enums;
+using SportsInDAL.Data.Entities.Notifications;
 using SportsInDAL.Data.Entities.Posts;
 using SportsInDAL.Data.Entities.VideoAnalysis;
 
@@ -73,5 +74,8 @@ namespace SportsInDAL.Data.Entities
         // Advertisements
         public virtual ICollection<Advertisement> Advertisements { get; set; } = new HashSet<Advertisement>();
         public virtual ICollection<UserAdProgress> AdProgresses { get; set; } = new HashSet<UserAdProgress>();
+
+        // --- FCM Push Notifications ---
+        public virtual ICollection<UserDeviceToken> DeviceTokens { get; set; } = new HashSet<UserDeviceToken>();
     }
 }
