@@ -1,7 +1,7 @@
 ﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Google.Apis.Auth;
+using FirebaseAdmin.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -688,7 +688,8 @@ namespace SportsInBLL.Services
 
 
 
-        // --- 13. فانكشن اللوجين بجوجل (نسخة الموبايل) ---
+        // --- 13. فانكشن اللوجين بجوجل (نسخة الموبايل) ---
+        /*
         public async Task<AuthResponseDto> GoogleLoginAsync(string idToken)
         {
             // ★★★ 1. هنجيب الـ ID-ين الاتنين ★★★
@@ -813,12 +814,86 @@ namespace SportsInBLL.Services
                 ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
             };
         }
+        */
 
 
 
 
-        // --- 14. فانكشن التحقق من كود "نسيت الباسورد" (للفلاتر) ---
-        public async Task<AuthResponseDto> VerifyPasswordResetCodeAsync(VerifyCodeDto model)
+        public async Task<AuthResponseDto> GoogleLoginAsync(string idToken)
+        {
+            FirebaseToken decodedToken;
+            try
+            {
+                // 1. التحقق من توكن الفايربيز بدلاً من توكن جوجل الصافي
+                decodedToken = await FirebaseAuth.DefaultInstance.VerifyIdTokenAsync(idToken);
+            }
+            catch (Exception ex)
+            {
+                return AuthResponseDto.Failure("Invalid Firebase token.", ex.Message);
+            }
+
+            // 2. استخراج البيانات من التوكن (Claims)
+            string email = decodedToken.Claims.ContainsKey("email") ? decodedToken.Claims["email"].ToString() : "";
+            string fullName = decodedToken.Claims.ContainsKey("name") ? decodedToken.Claims["name"].ToString() : "";
+
+            // استخراج الاسم الأول والثاني برمجياً كما فعلنا سابقاً
+            var nameParts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string fName = nameParts.Length > 0 ? nameParts[0] : "";
+            string lName = nameParts.Length > 1 ? string.Join(" ", nameParts.Skip(1)) : "";
+
+            // 3. البحث عن المستخدم أو إنشاؤه (نفس المنطق السابق تماماً)
+            var user = await _userManager.FindByEmailAsync(email);
+
+            if (user == null)
+            {
+                user = new AppUser
+                {
+                    Email = email,
+                    UserName = email,
+                    Name = new Name { FirstName = fName, SecondName = lName },
+                    EmailConfirmed = true,
+                    IsAgree = true,
+                    Location = "Not Specified"
+                };
+
+                var result = await _userManager.CreateAsync(user);
+                if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null);
+
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+                _ = _recommendationService.SyncUserAsync(user.Id, "");
+            }
+            else
+            {
+                // تحديث الاسم إذا كان فارغاً (اللوجيك الذكي الذي أضفناه)
+                if (string.IsNullOrWhiteSpace(user.Name?.FirstName))
+                {
+                    user.Name = new Name { FirstName = fName, SecondName = lName };
+                    await _userManager.UpdateAsync(user);
+                }
+            }
+
+            // 4. توليد JWT الخاص بـ SportsIn
+            var userType = await GetUserTypeAsync(user);
+            var expiryInMinutes = GetExpiryInMinutes();
+            var appToken = GenerateJwtToken(user.Id, user.Email!, userType, expiryInMinutes);
+
+            return new AuthResponseDto
+            {
+                IsSuccess = true,
+                Token = appToken,
+                UserId = user.Id,
+                UserType = userType,
+                Email = user.Email!,
+                Name = user.Name,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
+            };
+        }
+
+
+
+
+        // --- 14. فانكشن التحقق من كود "نسيت الباسورد" (للفلاتر) ---
+        public async Task<AuthResponseDto> VerifyPasswordResetCodeAsync(VerifyCodeDto model)
         {
             var user = await _userManager.FindByEmailAsync(model.Email);
             if (user == null)

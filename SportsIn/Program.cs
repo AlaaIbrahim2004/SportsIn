@@ -1,4 +1,7 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using System.Text;
+using FirebaseAdmin;
+using Google.Apis.Auth.OAuth2;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +18,6 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
-using System.Text;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -137,7 +139,7 @@ builder.Services.AddCors(options =>
              .AllowCredentials();
     });
 
-        // السطر ده إجباري عشان SignalR يشتغل
+    // السطر ده إجباري عشان SignalR يشتغل
 });
 
 //
@@ -203,6 +205,19 @@ builder.Services.AddSignalR();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<IVideoAnalysisService, VideoAnalysisService>();
 #endregion
+
+
+
+#region FirebaseApp
+FirebaseApp.Create(new AppOptions()
+{
+    Credential = GoogleCredential.FromFile("serviceAccountKey.json")
+    // Credential = GoogleCredential.FromFile(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "serviceAccountKey.json"))
+
+});
+#endregion
+
+
 var app = builder.Build();
 
 
