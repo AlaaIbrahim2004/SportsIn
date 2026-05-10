@@ -1,4 +1,5 @@
-﻿using FirebaseAdmin;
+﻿using System.Text;
+using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -17,7 +18,6 @@ using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Repositories;
-using System.Text;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -139,7 +139,7 @@ builder.Services.AddCors(options =>
              .AllowCredentials();
     });
 
-        // السطر ده إجباري عشان SignalR يشتغل
+    // السطر ده إجباري عشان SignalR يشتغل
 });
 
 //
