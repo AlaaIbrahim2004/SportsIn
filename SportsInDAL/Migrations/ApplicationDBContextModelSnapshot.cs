@@ -1188,6 +1188,9 @@ namespace SportsInDAL.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ActionStatus")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("AppUserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -1211,6 +1214,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<string>("RelatedEntityId")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("RequiresAction")
+                        .HasColumnType("bit");
 
                     b.Property<string>("SenderId")
                         .HasColumnType("nvarchar(450)");
@@ -1237,6 +1243,43 @@ namespace SportsInDAL.Migrations
                         .HasDatabaseName("IX_Notification_UserReadStatus");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Notifications.UserDeviceToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AppUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeviceType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppUserId");
+
+                    b.ToTable("UserDeviceToken");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Opportunities.Opportunity", b =>
@@ -2644,6 +2687,17 @@ namespace SportsInDAL.Migrations
                     b.Navigation("Sender");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Notifications.UserDeviceToken", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "AppUser")
+                        .WithMany("DeviceTokens")
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AppUser");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Opportunities.Opportunity", b =>
                 {
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "Publisher")
@@ -3022,6 +3076,8 @@ namespace SportsInDAL.Migrations
                     b.Navigation("CoachProfile");
 
                     b.Navigation("CreatedCourses");
+
+                    b.Navigation("DeviceTokens");
 
                     b.Navigation("DribblingDrillAnalyses");
 

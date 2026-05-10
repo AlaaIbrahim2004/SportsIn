@@ -445,6 +445,13 @@ namespace SportsInBLL.Services
                 var saved = await _unitOfWork.CompleteAsync() > 0;
                 if (saved && (matchedStatus == "Accepted" || matchedStatus == "Rejected"))
                 {
+                    await _recommendationService.SendFeedbackAsync(
+                    feedbackType: matchedStatus == "Accepted" ? "Accept" : "Reject",
+                    userId: currentUserId,
+                    itemId: application.ApplicantId,
+                    entityType: ActivityEntity.profile,
+                    actionType: matchedStatus == "Accepted" ? ActivityAction.Accept : ActivityAction.Reject
+                    );
                     var notifType = matchedStatus == "Accepted" ? NotificationType.OpportunityAccepted : NotificationType.OpportunityRejected;
                     var notifBody = matchedStatus == "Accepted"
                         ? $"Your application for '{application.Opportunity.Title}' was Accepted!"
@@ -458,6 +465,12 @@ namespace SportsInBLL.Services
                         type: notifType,
                         relatedEntityId: application.OpportunityId.ToString()
                     );
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(
+                          relatedEntityId: application.OpportunityId.ToString(),
+                          type: NotificationType.OpportunityApplied,
+                          senderId: application.ApplicantId
+                     );
                 }
 
                 return saved;
@@ -502,7 +515,7 @@ namespace SportsInBLL.Services
 
                 if (sport == null) return false;
 
-                var labelsList = new List<string> { "opportunity", $"{sport.Name.Replace(" ", "")}" };
+                var labelsList = new List<string> { "opportunity", $"Sport_{sport.Name.Replace(" ", "")}" };
 
                 if (model.MediaFile != null)
                 {
@@ -530,6 +543,12 @@ namespace SportsInBLL.Services
                 else
                 {
                     labelsList.Add("TextOnly");
+                }
+
+                if (model.MatchCriteria != null)
+                {
+                    var criteriaLabels = GenerateGorseLabelsFromCriteria(model.MatchCriteria);
+                    labelsList.AddRange(criteriaLabels);
                 }
 
                 opportunity.Title = model.Title;
@@ -905,6 +924,13 @@ namespace SportsInBLL.Services
                         labels: labels,
                         isHidden: true
                     );
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityNew, null);
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityApplied, null);
+
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityAccepted, null);
+                    await _notificationService.DeleteRelatedNotificationsAsync(opportunity.Id.ToString(), NotificationType.OpportunityRejected, null);
                 }
 
                 return isSaved;

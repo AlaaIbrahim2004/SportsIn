@@ -206,18 +206,25 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<IVideoAnalysisService, VideoAnalysisService>();
 #endregion
 
+// --- Firebase Initialization ---
+var firebaseKeyPath = Path.Combine(Directory.GetCurrentDirectory(), "sportsin-f4786-firebase-adminsdk-fbsvc-b70da369d2.json");
 
-
-#region FirebaseApp
-FirebaseApp.Create(new AppOptions()
+if (File.Exists(firebaseKeyPath))
 {
-    Credential = GoogleCredential.FromFile("serviceAccountKey.json")
-    // Credential = GoogleCredential.FromFile(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "serviceAccountKey.json"))
+    // 1. بنعرف نظام التشغيل (سواء الويندوز بتاعك أو سيرفر Monster) إن ده مسار مفتاح جوجل
+    Environment.SetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS", firebaseKeyPath);
 
-});
-#endregion
-
-
+    // 2. بنشغل فايربيز "سادة" من غير أي إعدادات جوه القوسين! هو هيدور على المتغير اللي فوق ويقراه لوحده
+    if (FirebaseApp.DefaultInstance == null)
+    {
+        FirebaseApp.Create();
+        Console.WriteLine("[FIREBASE] Initialized successfully using Environment Variable.");
+    }
+}
+else
+{
+    Console.WriteLine("[FIREBASE WARNING] Service account key file is missing!");
+}
 var app = builder.Build();
 
 
