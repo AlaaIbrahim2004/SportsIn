@@ -211,7 +211,7 @@ namespace SportsInBLL.Services.AdminDashBoard
                     {
                         AppUserId = adminId,
                         ActionType = user.IsVerified ? ActivityAction.Verify : ActivityAction.Unverify,
-                        EntityType = ActivityEntity.user,
+                        EntityType = ActivityEntity.User,
                         EntityId = targetUserId,
                         AdditionalInfo = $"Verification status changed to {user.IsVerified}"
                     });
@@ -275,7 +275,7 @@ namespace SportsInBLL.Services.AdminDashBoard
                     {
                         AppUserId = adminId,
                         ActionType = newBanStatus ? ActivityAction.Ban : ActivityAction.Unban,
-                        EntityType = ActivityEntity.user,
+                        EntityType = ActivityEntity.User,
                         EntityId = targetUserId,
                         AdditionalInfo = $"User Ban status changed to {newBanStatus}"
                     });

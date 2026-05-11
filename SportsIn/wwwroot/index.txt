@@ -29,6 +29,7 @@
         
         /* SPA Tab Switching Logic */
         .tab-content { display: none; animation: fadeIn 0.3s ease-out; }
+        /* When active, it becomes a flex container */
         .tab-content.active { display: flex; flex-direction: column; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         
@@ -49,10 +50,12 @@
         <!-- 🌟 SIDEBAR 🌟 -->
         <aside class="w-72 bg-dark-card border-r border-dark-border flex flex-col shrink-0 z-30 shadow-2xl">
             
-            <!-- Logo Section -->
-            <div class="h-20 w-full flex items-center justify-center border-b border-dark-border py-3 px-6 bg-dark-card">
-                <img src="logo.png?v=3" alt="SportsIn Logo" 
-                     class="h-full w-auto max-w-full object-contain" 
+            <!-- 🌟 Logo Section (اللوجو المكبر بدون أي مسافات تخنقه) 🌟 -->
+            <!-- زودنا الارتفاع لـ h-24 وشيلنا الـ padding عشان اللوجو ياخد راحته -->
+            <div class="h-24 w-full flex items-center justify-center border-b border-dark-border bg-dark-card overflow-hidden">
+                <!-- استخدام scale-[1.35] لتكبير اللوجو بقوة -->
+                <img src="logo.png?v=7" alt="SportsIn Logo" 
+                     class="h-full w-full object-contain scale-[1.35]" 
                      onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';">
                 
                 <div id="logo-fallback" class="hidden items-center justify-center gap-3 w-full">
@@ -75,7 +78,6 @@
                     <span class="ml-3 font-bold">Users Management</span>
                 </button>
 
-                <!-- 🌟 Content Moderation Navigation Button 🌟 -->
                 <button onclick="switchTab('moderation')" id="nav-moderation" class="w-full flex items-center px-4 py-3 rounded-xl transition-all duration-200 group text-gray-500 hover:bg-dark-hover hover:text-white border border-transparent">
                     <i class="fa-solid fa-layer-group w-6 text-lg text-center"></i>
                     <span class="ml-3 font-bold">Content Moderation</span>
@@ -99,7 +101,7 @@
         <main class="flex-1 flex flex-col h-screen overflow-hidden bg-[#0d0d0d]">
             
             <!-- Global Header -->
-            <header class="h-20 border-b border-dark-border bg-dark-card/80 backdrop-blur-xl flex items-center justify-between px-10 sticky top-0 z-20 shrink-0">
+            <header class="h-24 border-b border-dark-border bg-dark-card/80 backdrop-blur-xl flex items-center justify-between px-10 sticky top-0 z-20 shrink-0">
                 <div class="flex items-center gap-4">
                     <h2 id="page-title" class="text-xl font-bold text-white tracking-wide">Platform Overview</h2>
                     <span class="px-3 py-1 bg-green-500/10 text-green-400 text-[10px] font-black uppercase rounded-full border border-green-500/20 flex items-center gap-2">
@@ -171,6 +173,7 @@
             <!-- ========================================== -->
             <!-- 📁 TAB 2: USERS MANAGEMENT -->
             <!-- ========================================== -->
+            <!-- تم التأكد من عدم وجود كلاس flex اللي كان بيبوظ الدنيا -->
             <div id="tab-users" class="tab-content flex-1 overflow-hidden">
                 
                 <!-- Analytics Row (Integrity & Trends) -->
@@ -245,10 +248,23 @@
             <!-- ========================================== -->
             <!-- 📁 TAB 3: CONTENT MODERATION -->
             <!-- ========================================== -->
-            <!-- 🌟 هنا كان الخطأ: تم إزالة كلاسات الفليكس المتعارضة وتعديل الـ ID لـ tab-moderation 🌟 -->
+            <!-- 🌟 هنا كان الخطأ הקاتل: شيلت الـ flex flex-col اللي كان لاغي الإخفاء 🌟 -->
             <div id="tab-moderation" class="tab-content flex-1 overflow-hidden">
+                
+                <!-- Content Analytics Row -->
+                <div class="p-10 pb-4 grid grid-cols-1 lg:grid-cols-2 gap-6 shrink-0">
+                    <div class="bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col shadow-sm">
+                        <h3 class="text-sm font-bold text-white mb-2">Platform Content Distribution</h3>
+                        <div class="relative flex-1 w-full min-h-[150px]"><canvas id="contentDistChart"></canvas></div>
+                    </div>
+                    <div class="bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col shadow-sm">
+                        <h3 class="text-sm font-bold text-white mb-2">Overall Moderation Health</h3>
+                        <div class="relative flex-1 w-full min-h-[150px]"><canvas id="contentStatusChart"></canvas></div>
+                    </div>
+                </div>
+
                 <!-- Filters specific to Content -->
-                <div class="px-10 pt-10 pb-4 shrink-0 flex flex-wrap gap-4 items-center justify-between">
+                <div class="px-10 pt-4 pb-4 shrink-0 flex flex-wrap gap-4 items-center justify-between">
                     <div>
                         <h3 class="text-xl font-bold text-white">Content Directory</h3>
                         <p class="text-xs text-gray-500 mt-1">Review, hide, or remove community content to ensure platform safety.</p>
@@ -344,6 +360,7 @@
         const API_BASE_URL = 'https://localhost:7269/api/Admin'; // 🚨 Ensure the port matches your backend API
         
         let ecoChartInstance, trendChartInstance, integrityChartInstance;
+        let contentDistChartInstance, contentStatusChartInstance;
         
         // Users Pagination State
         let currentPage = 1, totalPages = 1, pageSize = 10;
@@ -432,9 +449,10 @@
         }
 
         // ==========================================
-        // 📊 TAB 1: OVERVIEW LOGIC
+        // 📊 TAB 1 & 3: CHARTS LOGIC
         // ==========================================
         function initCharts() {
+            // Overview Charts
             const ecoCtx = document.getElementById('ecosystemChart').getContext('2d');
             ecoChartInstance = new Chart(ecoCtx, {
                 type: 'doughnut',
@@ -454,6 +472,27 @@
                 type: 'pie',
                 data: { labels: ['Verified', 'Normal', 'Suspended'], datasets: [{ data: [0,0,0], backgroundColor: ['#3b82f6', '#f5f5f5', '#ef4444'], borderWidth: 0 }] },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels:{color:'#888'} } } }
+            });
+
+            // Content Moderation Charts
+            const cDistCtx = document.getElementById('contentDistChart').getContext('2d');
+            contentDistChartInstance = new Chart(cDistCtx, {
+                type: 'doughnut',
+                data: { 
+                    labels: ['Community Posts', 'Opportunities', 'Courses', 'Advertisements'], 
+                    datasets: [{ data: [55, 25, 10, 10], backgroundColor: ['#3b82f6', '#f59e0b', '#14b8a6', '#a855f7'], borderWidth: 0, hoverOffset: 4 }] 
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels:{color:'#888', padding: 15} } } }
+            });
+
+            const cStatCtx = document.getElementById('contentStatusChart').getContext('2d');
+            contentStatusChartInstance = new Chart(cStatCtx, {
+                type: 'pie',
+                data: { 
+                    labels: ['Active', 'Hidden/Suspended', 'Deleted'], 
+                    datasets: [{ data: [85, 10, 5], backgroundColor: ['#22c55e', '#eab308', '#ef4444'], borderWidth: 0 }] 
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels:{color:'#888', padding: 15} } } }
             });
         }
 
@@ -476,6 +515,10 @@
 
                 ecoChartInstance.data.datasets[0].data = [data.totalPlayers, data.totalClubs, data.totalCoaches, data.totalInstitutes, data.totalScouts];
                 ecoChartInstance.update();
+
+                // تحديث بيانات رسومات المحتوى بناءً على الداتا اللي راجعة
+                contentDistChartInstance.data.datasets[0].data = [data.totalPosts || 0, data.activeOpportunities || 0, data.totalCourses || 0, data.activeAds || 0];
+                contentDistChartInstance.update();
             }
         }
 
