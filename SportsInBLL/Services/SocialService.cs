@@ -20,7 +20,7 @@ namespace SportsInBLL.Services
         private readonly ILogger<SocialService> _logger;
         private readonly INotificationService _notificationService;
         private readonly IRecommendationService _recommendationService;
-       
+
         public SocialService(IUnitOfWork unitOfWork, INotificationService notificationService, IRecommendationService recommendationService, ILogger<SocialService> logger)
         {
             _unitOfWork = unitOfWork;
@@ -89,6 +89,7 @@ namespace SportsInBLL.Services
 
                     if (success)
                     {
+                        await _notificationService.DeleteRelatedNotificationsAsync(observerId, NotificationType.Follow, observerId);
                         // نبلغ جورس يمسح الـ Follow ده
                         await _recommendationService.DeleteFeedbackAsync("Follow", observerId, targetId, ActivityEntity.profile);
                     }
@@ -105,15 +106,15 @@ namespace SportsInBLL.Services
                 // Follow
                 // ... إضافة الـ newFollow ...
                 var result = await _unitOfWork.CompleteAsync() > 0;
-               
+
                 if (result)
                 {
                     await _recommendationService.SendFeedbackAsync("Follow", observerId, targetId, ActivityEntity.profile, ActivityAction.Follow);
                 }
 
-               // await _unitOfWork.GetRepository<UserFollower>().AddAsync(newFollow);
+                // await _unitOfWork.GetRepository<UserFollower>().AddAsync(newFollow);
 
-               // var saved = await _unitOfWork.CompleteAsync() > 0;
+                // var saved = await _unitOfWork.CompleteAsync() > 0;
 
                 //Send notification after successful follow
                 if (result)
@@ -211,6 +212,8 @@ namespace SportsInBLL.Services
                 else if (status == "Rejected")
                 {
                     _unitOfWork.GetRepository<UserConnection>().Delete(request);
+
+                   
                 }
                 else
                 {
@@ -225,18 +228,27 @@ namespace SportsInBLL.Services
                     await _recommendationService.SendFeedbackAsync("Connect", senderId, userId, ActivityEntity.profile, ActivityAction.Connect);
                 }
 
-                //var saved = await _unitOfWork.CompleteAsync() > 0;
-                // Send notification ONLY if the request is accepted
-                if (success && status == "Accepted")
+                if (success)
                 {
-                    await _notificationService.SendNotificationAsync(
-                        receiverIds: new List<string> { senderId }, // The notification goes back to the original sender
-                        senderId: userId,                           // The user who accepted is the sender of this notification
-                        title: "Request Accepted",
-                        body: "Your connection request was accepted. You are now connected!",
-                        type: NotificationType.ConnectionAccepted,
-                        relatedEntityId: userId
-                    );
+                    //var saved = await _unitOfWork.CompleteAsync() > 0;
+                    // Send notification ONLY if the request is accepted
+                    if (status == "Accepted")
+                    {
+                        await _notificationService.SendNotificationAsync(
+                            receiverIds: new List<string> { senderId }, // The notification goes back to the original sender
+                            senderId: userId,                           // The user who accepted is the sender of this notification
+                            title: "Request Accepted",
+                            body: "Your connection request was accepted. You are now connected!",
+                            type: NotificationType.ConnectionAccepted,
+                            relatedEntityId: userId
+                        );
+                        await _notificationService.DeleteRelatedNotificationsAsync(senderId, NotificationType.ConnectionRequest, senderId);
+                    }
+
+                    else if (status == "Rejected")
+                    {
+                        await _notificationService.DeleteRelatedNotificationsAsync(senderId, NotificationType.ConnectionRequest, senderId);
+                    }
                 }
 
                 return success;
@@ -268,6 +280,12 @@ namespace SportsInBLL.Services
                 {
                     await _recommendationService.DeleteFeedbackAsync("Connect", userId, targetId, ActivityEntity.profile);
                     await _recommendationService.DeleteFeedbackAsync("Connect", targetId, userId, ActivityEntity.profile);
+
+                    //Remove both ConnectionAccepted and ConnectionRequest notifications for both users
+                    await _notificationService.DeleteRelatedNotificationsAsync(userId, NotificationType.ConnectionAccepted, userId);
+                    await _notificationService.DeleteRelatedNotificationsAsync(targetId, NotificationType.ConnectionAccepted, targetId);
+                    await _notificationService.DeleteRelatedNotificationsAsync(userId, NotificationType.ConnectionRequest, userId);
+                    await _notificationService.DeleteRelatedNotificationsAsync(targetId, NotificationType.ConnectionRequest, targetId);
                 }
                 return success;
             }

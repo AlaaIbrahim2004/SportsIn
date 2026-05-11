@@ -222,5 +222,31 @@ namespace SportsInPL.Controllers
         }
 
         #endregion
+
+        /// <summary>
+        /// GET: api/opportunities/{id}/recommendations
+        /// Fetches AI-powered candidate recommendations for a specific opportunity.
+        /// </summary>
+        [HttpGet("{id}/recommendations")]
+        public async Task<IActionResult> GetAIRecommendations(Guid id, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
+        {
+            // 1. Validation: Ensure the ID is valid
+            if (id == Guid.Empty)
+            {
+                return BadRequest("Invalid Opportunity ID.");
+            }
+
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            // 2. Call the service logic we built (Gorse AI + SQL Filtering)
+            var result = await _opportunityService.GetRecommendedCandidatesAsync(id, userId!, pageNumber, pageSize);
+
+            // 3. Return the paginated result to the mobile app
+            if (result == null || !result.Items.Any())
+            {
+                return NotFound("No matching candidates found for this opportunity yet.");
+            }
+
+            return Ok(result);
+        }
     }
 }

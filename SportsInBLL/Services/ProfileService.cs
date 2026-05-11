@@ -5,6 +5,7 @@ using SportsInBLL.Interfaces;
 using SportsInDAL.Data.Entities;
 using SportsInDAL.Data.Entities.Enums;
 using SportsInDAL.Data.Entities.Profile;
+using SportsInDAL.Data.Entities.VideoAnalysis;
 using SportsInDAL.Repositories;
 
 namespace SportsInBLL.Services
@@ -29,15 +30,16 @@ namespace SportsInBLL.Services
         public async Task<UserProfileDto?> GetProfileAsync(string targetUserId, string currentUserId)
         {
             try
-            {  // 1. Fetch only the core User data first (No Joins yet!)
-                // This is much faster than Including 5 tables
+            {
                 var user = await _userManager.FindByIdAsync(targetUserId);
                 if (user == null) return null;
 
                 var roles = await _userManager.GetRolesAsync(user);
                 var userType = roles.FirstOrDefault() ?? "User";
 
-                // 2. Count Social Stats
+                // 🚨 1. منع الأدمن من الظهور للناس
+                if (userType == "Admin") return null;
+
                 var followers = await _unitOfWork.GetRepository<UserFollower>().GetQueryable()
                     .CountAsync(f => f.TargetId == targetUserId);
 
@@ -47,7 +49,14 @@ namespace SportsInBLL.Services
                 var connections = await _unitOfWork.GetRepository<UserConnection>().GetQueryable()
                     .CountAsync(c => c.Status == "Accepted" && (c.SenderId == targetUserId || c.ReceiverId == targetUserId));
 
-                // 3. Check Relationship State with Current User
+                // 🚨 3. حساب عدد الناس اللي حللهم (استخدمنا نفس فكرة موديول التحليل)
+                var q1 = _unitOfWork.GetRepository<DrillAnalysis>().GetQueryable().Where(a => a.CreatedByUserId == targetUserId && !a.IsDeleted).Select(a => a.UserId);
+                var q2 = _unitOfWork.GetRepository<PlayerDrillAnalysis>().GetQueryable().Where(a => a.CreatedByUserId == targetUserId && !a.IsDeleted).Select(a => a.UserId);
+                var q3 = _unitOfWork.GetRepository<DribblingDrillAnalysis>().GetQueryable().Where(a => a.CreatedByUserId == targetUserId && !a.IsDeleted).Select(a => a.UserId);
+                var q4 = _unitOfWork.GetRepository<MatchAnalysis>().GetQueryable().Where(a => a.CreatedByUserId == targetUserId && !a.IsDeleted).Select(a => a.UserId);
+
+                var analyzedCount = await q1.Union(q2).Union(q3).Union(q4).Distinct().CountAsync();
+
                 var isFollowed = await _unitOfWork.GetRepository<UserFollower>().GetQueryable()
                     .AnyAsync(f => f.ObserverId == currentUserId && f.TargetId == targetUserId);
 
@@ -55,7 +64,18 @@ namespace SportsInBLL.Services
                     .FirstOrDefaultAsync(c => (c.SenderId == currentUserId && c.ReceiverId == targetUserId) ||
                                               (c.SenderId == targetUserId && c.ReceiverId == currentUserId));
 
-                // 4. Map to Flat DTO
+                // 🚨 2. تظبيط حالة الكونيكشن للـ UI
+                string? connectionStatus = null;
+                if (conn != null)
+                {
+                    if (conn.Status == "Accepted")
+                        connectionStatus = "Accepted";
+                    else if (conn.Status == "Pending")
+                        connectionStatus = conn.SenderId == currentUserId ? "Pending_Sent" : "Pending_Received";
+                    else
+                        connectionStatus = conn.Status;
+                }
+
                 var dto = new UserProfileDto
                 {
                     UserId = user.Id,
@@ -66,12 +86,12 @@ namespace SportsInBLL.Services
                     FollowersCount = FormatCount(followers),
                     FollowingCount = FormatCount(following),
                     ConnectionsCount = FormatCount(connections),
+                    AnalyzedPeopleCount = FormatCount(analyzedCount),
                     IsOwner = targetUserId == currentUserId,
                     IsFollowedByMe = isFollowed,
-                    ConnectionStatus = conn?.Status
+                    ConnectionStatus = connectionStatus
                 };
 
-                // 5. THE PERFORMANCE FIX: Only load the specific profile needed based on the Role
                 await LoadSpecificProfileDataAsync(user, dto, userType);
 
                 return dto;
@@ -162,7 +182,13 @@ namespace SportsInBLL.Services
                     .FirstOrDefaultAsync(u => u.Id == userId);
                 if (user == null) return false;
 
-                // Handle Name Splitting: Split by first space
+                var roles = await _userManager.GetRolesAsync(user);
+                var userType = roles.FirstOrDefault() ?? "User";
+
+
+                if (userType == "Admin") return false;
+
+                // Handle Name Splitting
                 if (!string.IsNullOrWhiteSpace(model.FullName))
                 {
                     var nameParts = model.FullName.Trim().Split(' ', 2);
@@ -170,11 +196,14 @@ namespace SportsInBLL.Services
                     user.Name.SecondName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
                 }
 
-                //user.Location = model.Location ?? user.Location; 
                 user.Bio = model.Bio ?? user.Bio;
-                user.Gender = model.Gender;
 
-                // 3. Handle Profile Picture Upload via Cloudinary
+                if (userType != "Club" && userType != "Institute")
+                {
+                    user.Gender = model.Gender;
+                }
+
+                // 3. Handle Profile Picture Upload
                 if (model.ProfileImage != null)
                 {
                     var uploadedUrl = await _cloudinaryService.UploadImageAsync(model.ProfileImage);
@@ -189,10 +218,7 @@ namespace SportsInBLL.Services
                 }
 
                 _unitOfWork.GetRepository<AppUser>().Update(user);
-
                 // 2. Update Role-Specific Sub-table AND get new labels
-                var roles = await _userManager.GetRolesAsync(user);
-                var userType = roles.FirstOrDefault() ?? "Other";
 
                 // ★★★ هنا الدالة بقت بترجع الـ Labels الجديدة وبتاخد الـ user object
                 var newLabels = await UpdateSpecificProfileTableAsync(userId, model, userType, user);
@@ -213,7 +239,7 @@ namespace SportsInBLL.Services
                         // 2. تحديث الـ Item (لازم await)
                         if (userType != "Other" && userType != "User")
                         {
-                            await _recommendationService.SyncItemAsync(userId, new List<string> { "profile" }, labelsList);
+                            await _recommendationService.SyncItemAsync(userId, new List<string> { "profile", userType }, labelsList);
                         }
                     }
                     catch (Exception ex)
@@ -248,18 +274,59 @@ namespace SportsInBLL.Services
                             player.SportType = (SportType)model.Sports.First();
 
                         // --- إعادة بناء الـ Labels للاعب ---
+
                         var playerLabels = new List<string>
                         {
                             "Profile",
                             "Role_Player",
                             $"Sport_{player.SportType}",
                             $"Gender_{user.Gender.ToString()}",
-                            $"Club_{player.Club.ToString()}",
+                            $"HasClub_{player.Club.ToString()}",
                             !string.IsNullOrEmpty(player.Position) ? $"Position_{player.Position.Replace(" ", "")}" : null,
-                            !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null
+                            !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null,
+                            !string.IsNullOrWhiteSpace(player.CurrentClubName) ? $"Club_{player.CurrentClubName.Trim().Replace(" ", "")}" : null
                         }.Where(l => !string.IsNullOrEmpty(l)).ToList();
 
-                        player.GorseLabels = string.Join(",", playerLabels);
+                        // 1. Age Labels
+                        playerLabels.Add("Age_Any");
+                        int playerAge = player.Age;
+                        if (playerAge > 0)
+                        {
+                            if (playerAge <= 16) playerLabels.Add("Age_U16");
+                            else if (playerAge <= 18) playerLabels.Add("Age_U18");
+                            else if (playerAge <= 21) playerLabels.Add("Age_U21");
+                            else if (playerAge <= 24) playerLabels.Add("Age_22_24");
+                            else if (playerAge <= 28) playerLabels.Add("Age_25_28");
+                            else if (playerAge <= 32) playerLabels.Add("Age_29_32");
+                            else playerLabels.Add("Age_Veteran");
+                        }
+
+                        // 2. Height Labels
+                        playerLabels.Add("Height_Any");
+                        double height = player.Height;
+                        if (height > 0)
+                        {
+                            if (height < 170) playerLabels.Add("Height_Under170");
+                            else if (height <= 179) playerLabels.Add("Height_170_179");
+                            else if (height <= 189) playerLabels.Add("Height_180_189");
+                            else if (height <= 199) playerLabels.Add("Height_190_199");
+                            else playerLabels.Add("Height_Over200");
+                        }
+
+                        // 3. Weight Labels
+                        playerLabels.Add("Weight_Any");
+                        double weight = player.Weight;
+                        if (weight > 0)
+                        {
+                            if (weight < 65) playerLabels.Add("Weight_Under65");
+                            else if (weight <= 74) playerLabels.Add("Weight_65_74");
+                            else if (weight <= 84) playerLabels.Add("Weight_75_84");
+                            else if (weight <= 94) playerLabels.Add("Weight_85_94");
+                            else playerLabels.Add("Weight_Over95");
+                        }
+
+                        var finalPlayerLabels = playerLabels.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                        player.GorseLabels = string.Join(",", finalPlayerLabels);
                         updatedLabels = player.GorseLabels;
                         // -----------------------------------
 
@@ -274,20 +341,55 @@ namespace SportsInBLL.Services
                     {
                         coach.Experience_Years = model.YearsOfExperience ?? coach.Experience_Years;
                         coach.Specialist = model.Specialization ?? coach.Specialist;
+                        coach.Age = model.Age ?? coach.Age;
                         if (model.Sports != null && model.Sports.Any())
                             coach.SportType = (SportType)model.Sports.First();
 
                         // --- إعادة بناء الـ Labels للمدرب ---
                         var coachLabels = new List<string>
                         {
-                            "Profile",
-                            "Role_Coach",
-                            $"Sport_{coach.SportType}",
-                            $"Club_{coach.Club.ToString()}",
-                            !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null
+                          "Profile",
+                          "Role_Coach",
+                          $"Sport_{coach.SportType}",
+                          $"Club_{coach.Club.ToString()}",
+                          $"Gender_{user.Gender.ToString()}",
+                          !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null,
+                          !string.IsNullOrWhiteSpace(coach.Specialist) ? $"Specialization_{coach.Specialist.Trim().Replace(" ", "")}" : null
                         }.Where(l => !string.IsNullOrEmpty(l)).ToList();
 
-                        coach.GorseLabels = string.Join(",", coachLabels);
+
+                        if (!string.IsNullOrEmpty(coach.GorseLabels))
+                        {
+                            var oldCerts = coach.GorseLabels.Split(',').Where(l => l.StartsWith("Cert_"));
+                            coachLabels.AddRange(oldCerts);
+                        }
+
+                        // Age Labels
+                        coachLabels.Add("Age_Any");
+                        int coachAge = coach.Age;
+                        if (coachAge > 0)
+                        {
+                            if (coachAge <= 16) coachLabels.Add("Age_U16");
+                            else if (coachAge <= 18) coachLabels.Add("Age_U18");
+                            else if (coachAge <= 21) coachLabels.Add("Age_U21");
+                            else if (coachAge <= 24) coachLabels.Add("Age_22_24");
+                            else if (coachAge <= 28) coachLabels.Add("Age_25_28");
+                            else if (coachAge <= 32) coachLabels.Add("Age_29_32");
+                            else coachLabels.Add("Age_Veteran");
+                        }
+
+                        // Experience Labels
+                        coachLabels.Add("Experience_Any");
+                        int coachExp = (int)(coach.Experience_Years);
+                        if (coachExp > 0)
+                        {
+                            if (coachExp < 3) coachLabels.Add("Experience_Beginner");
+                            else if (coachExp <= 7) coachLabels.Add("Experience_Intermediate");
+                            else coachLabels.Add("Experience_Expert");
+                        }
+
+                        var finalCoachLabels = coachLabels.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                        coach.GorseLabels = string.Join(",", finalCoachLabels);
                         updatedLabels = coach.GorseLabels;
                         // -----------------------------------
 
@@ -345,6 +447,7 @@ namespace SportsInBLL.Services
                     if (scout != null)
                     {
                         scout.Experience_Years = model.YearsOfExperience ?? scout.Experience_Years;
+                        scout.Age = model.Age ?? scout.Age;
                         if (model.Sports != null && model.Sports.Any())
                             scout.SportType = (SportType)model.Sports.First();
 
@@ -354,12 +457,39 @@ namespace SportsInBLL.Services
                             "Profile",
                             "Role_Scout",
                             $"Sport_{scout.SportType}",
+                            $"Gender_{user.Gender.ToString()}",
                             !string.IsNullOrEmpty(user.Location) ? $"Location_{user.Location.Replace(" ", "")}" : null
                         }.Where(l => !string.IsNullOrEmpty(l)).ToList();
 
-                        scout.GorseLabels = string.Join(",", scoutLabels);
+                        // Age Labels
+                        scoutLabels.Add("Age_Any");
+                        int scoutAge = scout.Age;
+                        if (scoutAge > 0)
+                        {
+                            if (scoutAge <= 16) scoutLabels.Add("Age_U16");
+                            else if (scoutAge <= 18) scoutLabels.Add("Age_U18");
+                            else if (scoutAge <= 21) scoutLabels.Add("Age_U21");
+                            else if (scoutAge <= 24) scoutLabels.Add("Age_22_24");
+                            else if (scoutAge <= 28) scoutLabels.Add("Age_25_28");
+                            else if (scoutAge <= 32) scoutLabels.Add("Age_29_32");
+                            else scoutLabels.Add("Age_Veteran");
+                        }
+
+                        // Experience Labels
+                        scoutLabels.Add("Experience_Any");
+                        int scoutExp = (int)(scout.Experience_Years);
+                        if (scoutExp > 0)
+                        {
+                            if (scoutExp < 3) scoutLabels.Add("Experience_Beginner");
+                            else if (scoutExp <= 7) scoutLabels.Add("Experience_Intermediate");
+                            else scoutLabels.Add("Experience_Expert");
+                        }
+
+                        var finalScoutLabels = scoutLabels.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                        scout.GorseLabels = string.Join(",", finalScoutLabels);
                         updatedLabels = scout.GorseLabels;
                         // -----------------------------------
+
 
                         _unitOfWork.GetRepository<Scout>().Update(scout);
                     }

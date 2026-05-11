@@ -650,6 +650,68 @@ namespace SportsInDAL.Migrations
                         .IsUnique();
 
                     b.ToTable("Certifications");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "CAF Pro"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "CAF A"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "CAF B"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "CAF C"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "UEFA Pro"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "UEFA A"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "UEFA B"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "FIFA Diploma"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Name = "Fitness Coach Certification"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Name = "Goalkeeper Coach Certification"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Name = "Sports Nutritionist"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Name = "First Aid / CPR"
+                        });
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Chat.ChatGroup", b =>
@@ -832,6 +894,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<bool>("Club")
                         .HasColumnType("bit");
+
+                    b.Property<string>("CurrentClubName")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("Experience_Years")
                         .HasColumnType("int");
@@ -1123,6 +1188,9 @@ namespace SportsInDAL.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ActionStatus")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("AppUserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -1146,6 +1214,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<string>("RelatedEntityId")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("RequiresAction")
+                        .HasColumnType("bit");
 
                     b.Property<string>("SenderId")
                         .HasColumnType("nvarchar(450)");
@@ -1174,11 +1245,51 @@ namespace SportsInDAL.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Notifications.UserDeviceToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AppUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeviceType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppUserId");
+
+                    b.ToTable("UserDeviceToken");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Opportunities.Opportunity", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AdditionalNotes")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1215,9 +1326,6 @@ namespace SportsInDAL.Migrations
                     b.Property<string>("PublisherId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Requirements")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("SportTypeId")
                         .HasColumnType("int");
@@ -1511,6 +1619,9 @@ namespace SportsInDAL.Migrations
 
                     b.Property<bool>("Club")
                         .HasColumnType("bit");
+
+                    b.Property<string>("CurrentClubName")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("GorseLabels")
                         .HasColumnType("nvarchar(max)");
@@ -2576,6 +2687,17 @@ namespace SportsInDAL.Migrations
                     b.Navigation("Sender");
                 });
 
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Notifications.UserDeviceToken", b =>
+                {
+                    b.HasOne("SportsInDAL.Data.Entities.AppUser", "AppUser")
+                        .WithMany("DeviceTokens")
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AppUser");
+                });
+
             modelBuilder.Entity("SportsInDAL.Data.Entities.Opportunities.Opportunity", b =>
                 {
                     b.HasOne("SportsInDAL.Data.Entities.AppUser", "Publisher")
@@ -2588,6 +2710,64 @@ namespace SportsInDAL.Migrations
                         .WithMany()
                         .HasForeignKey("SportTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("SportsInDAL.Data.Entities.Opportunities.OpportunityMatchCriteria", "MatchCriteria", b1 =>
+                        {
+                            b1.Property<Guid>("OpportunityId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<int?>("MaxAge")
+                                .HasColumnType("int");
+
+                            b1.Property<double?>("MaxHeight")
+                                .HasColumnType("float");
+
+                            b1.Property<double?>("MaxWeight")
+                                .HasColumnType("float");
+
+                            b1.Property<int?>("MinAge")
+                                .HasColumnType("int");
+
+                            b1.Property<int?>("MinExperienceYears")
+                                .HasColumnType("int");
+
+                            b1.Property<double?>("MinHeight")
+                                .HasColumnType("float");
+
+                            b1.Property<double?>("MinWeight")
+                                .HasColumnType("float");
+
+                            b1.Property<string>("PreferredClubExperience")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("RequiredCertifications")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<int?>("TargetGender")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("TargetLocation")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("TargetPosition")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("TargetSpecialization")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("TargetUserType")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.HasKey("OpportunityId");
+
+                            b1.ToTable("Opportunities");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OpportunityId");
+                        });
+
+                    b.Navigation("MatchCriteria")
                         .IsRequired();
 
                     b.Navigation("Publisher");
@@ -2604,7 +2784,7 @@ namespace SportsInDAL.Migrations
                         .IsRequired();
 
                     b.HasOne("SportsInDAL.Data.Entities.Opportunities.Opportunity", "Opportunity")
-                        .WithMany()
+                        .WithMany("Applications")
                         .HasForeignKey("OpportunityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -2897,6 +3077,8 @@ namespace SportsInDAL.Migrations
 
                     b.Navigation("CreatedCourses");
 
+                    b.Navigation("DeviceTokens");
+
                     b.Navigation("DribblingDrillAnalyses");
 
                     b.Navigation("EnrolledCourses");
@@ -2954,6 +3136,11 @@ namespace SportsInDAL.Migrations
             modelBuilder.Entity("SportsInDAL.Data.Entities.Courses.Lesson", b =>
                 {
                     b.Navigation("UserProgresses");
+                });
+
+            modelBuilder.Entity("SportsInDAL.Data.Entities.Opportunities.Opportunity", b =>
+                {
+                    b.Navigation("Applications");
                 });
 
             modelBuilder.Entity("SportsInDAL.Data.Entities.Posts.Post", b =>

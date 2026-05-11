@@ -1,3 +1,4 @@
+using FirebaseAdmin.Auth;
 ﻿using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
@@ -10,10 +11,10 @@ using SportsInBLL.Interfaces;
 using SportsInDAL.Data;
 using SportsInDAL.Data.DBContexts;
 using SportsInDAL.Data.Entities;
+using SportsInDAL.Data.Entities.Enums;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using SportsInDAL.Data.Entities.Enums;
 
 
 namespace SportsInBLL.Services
@@ -82,8 +83,51 @@ namespace SportsInBLL.Services
                     SportType = model.SportName,
                     Age = model.Age,
                     Position = model.Position,
-                    Club = model.Club
+                    Club = model.Club,
+                    CurrentClubName = model.CurrentClubName
                 };
+
+                // --- بداية إضافة Gorse Labels للاعب ---
+                var playerLabels = new List<string>
+                {
+                    "Profile",
+                    "Role_Player", // وحدنا الـ Role
+                    $"Sport_{model.SportName.ToString()}", // ضفنا Sport_
+                    $"Gender_{model.Gender.ToString()}", // ضفنا Gender_
+                    $"HasClub_{model.Club.ToString()}",
+                    !string.IsNullOrEmpty(model.Position) ? $"Position_{model.Position.Replace(" ", "")}" : null, // ضفنا Position_
+                    !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null,
+                    !string.IsNullOrWhiteSpace(model.CurrentClubName) ? $"Club_{model.CurrentClubName.Trim().Replace(" ", "")}" : null                }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+                // 1. Age Labels (اللاعب بياخد ليبل Any + فئته العمرية فقط)
+                playerLabels.Add("Age_Any");
+                if (model.Age <= 16) playerLabels.Add("Age_U16");
+                else if (model.Age <= 18) playerLabels.Add("Age_U18");
+                else if (model.Age <= 21) playerLabels.Add("Age_U21");
+                else if (model.Age <= 24) playerLabels.Add("Age_22_24");
+                else if (model.Age <= 28) playerLabels.Add("Age_25_28");
+                else if (model.Age <= 32) playerLabels.Add("Age_29_32");
+                else playerLabels.Add("Age_Veteran");
+
+                // 2. Height Labels (اللاعب بياخد ليبل Any + فئة طوله فقط)
+                playerLabels.Add("Height_Any");
+                if (model.Height < 170) playerLabels.Add("Height_Under170");
+                else if (model.Height <= 179) playerLabels.Add("Height_170_179");
+                else if (model.Height <= 189) playerLabels.Add("Height_180_189");
+                else if (model.Height <= 199) playerLabels.Add("Height_190_199");
+                else playerLabels.Add("Height_Over200");
+
+                // 3. Weight Labels (اللاعب بياخد ليبل Any + فئة وزنه فقط)
+                playerLabels.Add("Weight_Any");
+                if (model.Weight < 65) playerLabels.Add("Weight_Under65");
+                else if (model.Weight <= 74) playerLabels.Add("Weight_65_74");
+                else if (model.Weight <= 84) playerLabels.Add("Weight_75_84");
+                else if (model.Weight <= 94) playerLabels.Add("Weight_85_94");
+                else playerLabels.Add("Weight_Over95");
+
+                // فلترة الليبلز الفاضية (null) ودمجها
+                var finalLabels = playerLabels.Where(l => !string.IsNullOrEmpty(l)).ToList();
+                playerProfile.GorseLabels = string.Join(",", finalLabels);
+                // --- نهاية إضافة Gorse Labels ---
 
                 _context.Players.Add(playerProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Player);
@@ -91,6 +135,8 @@ namespace SportsInBLL.Services
                 await _context.SaveChangesAsync();
 
                 // Commit transaction if all steps succeeded
+                _ = _recommendationService.SyncUserAsync(user.Id, playerProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile", "Player" }, playerLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Player registered successfully! Please login.");
@@ -122,7 +168,7 @@ namespace SportsInBLL.Services
                     Location = model.Location,
                     Gender = model.Gender,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl   
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
@@ -133,14 +179,79 @@ namespace SportsInBLL.Services
                     AppUserId = user.Id,
                     Experience_Years = model.YearsOfExperience,
                     SportType = model.SportName,
-                    //Specialist = model.Specialist,
-                    Club = model.Club
+                    Specialist = model.Specialist,
+                    CurrentClubName = model.CurrentClubName,
+                    CoachCertifications = model.CertificationsIds?.Select(id => new CoachCertification
+                    {
+                        CertificationId = id
+                    }).ToList() ?? new List<CoachCertification>(),
+                    Club = model.Club,
+                    Age = model.Age
                 };
+                // --- بداية إضافة Gorse Labels للمدرب ---
+                var coachLabels = new List<string>
+                {
+                    "Profile",
+                    "Role_Coach",
+                    $"Sport_{model.SportName.ToString()}",
+                    $"Club_{model.Club.ToString()}",
+                    $"Gender_{user.Gender.ToString()}",
+                    !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null,
+                    // 1. التخصص (Specialization) مطابق بالمللي للكشاف
+                    !string.IsNullOrWhiteSpace(model.Specialist) ? $"Specialization_{model.Specialist.Trim().Replace(" ", "")}" : null
+                }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                if (model.CertificationsIds != null && model.CertificationsIds.Any())
+                {
+                    // هنجيب أسامي الشهادات من الداتا بيز (تأكدي من اسم جدول الـ Certifications عندك)
+                    var certNames = await _context.Certifications
+                                                  .Where(c => model.CertificationsIds.Contains(c.Id))
+                                                  .Select(c => c.Name) // تأكدي إن اسم الكولوم Name أو Title حسب اللي عندك
+                                                  .ToListAsync();
+
+                    foreach (var certName in certNames)
+                    {
+                        if (!string.IsNullOrWhiteSpace(certName))
+                        {
+                            coachLabels.Add($"Cert_{certName.Trim().Replace(" ", "")}");
+                        }
+                    }
+                }
+                // --- Age Labels ---
+                coachLabels.Add("Age_Any");
+                int age = model.Age;
+                if (age <= 16) coachLabels.Add("Age_U16");
+                else if (age <= 18) coachLabels.Add("Age_U18");
+                else if (age <= 21) coachLabels.Add("Age_U21");
+                else if (age <= 24) coachLabels.Add("Age_22_24");
+                else if (age <= 28) coachLabels.Add("Age_25_28");
+                else if (age <= 32) coachLabels.Add("Age_29_32");
+                else coachLabels.Add("Age_Veteran");
+
+
+                // --- Experience Labels (تطابق اللوجيك بتاعك بالظبط) ---
+                coachLabels.Add("Experience_Any"); // الجوكر عشان لو الكشاف محددش خبرة
+                int exp = model.YearsOfExperience;
+
+                if (exp < 3)
+                    coachLabels.Add("Experience_Beginner"); // أقل من 3 سنين
+                else if (exp <= 7)
+                    coachLabels.Add("Experience_Intermediate"); // من 3 لـ 7 سنين
+                else
+                    coachLabels.Add("Experience_Expert"); // أكتر من 7 سنين
+
+                // فلترة الليبلز الفاضية (null) ودمجها
+                var finalLabels = coachLabels.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                coachProfile.GorseLabels = string.Join(",", finalLabels);
+                // --- نهاية إضافة Gorse Labels ---
 
                 _context.Coaches.Add(coachProfile);
+
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Coach);
 
                 await _context.SaveChangesAsync();
+                _ = _recommendationService.SyncUserAsync(user.Id, coachProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile", "Coach" }, coachLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Coach registered successfully! Please login.");
@@ -171,7 +282,7 @@ namespace SportsInBLL.Services
                     Location = model.Location,
                     Gender = model.Gender,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl 
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
@@ -182,13 +293,52 @@ namespace SportsInBLL.Services
                     AppUserId = user.Id,
                     Experience_Years = model.YearsOfExperience,
                     SportType = model.SportName,
-                   // NumberOfPlayer = model.NumberOfPlayer
+                    Age = model.Age,
+                    // NumberOfPlayer = model.NumberOfPlayer
                 };
+                // --- بداية إضافة Gorse Labels للكشاف ---
+                var scoutLabels = new List<string>
+                {
+                    "Profile",
+                    "Role_Scout",
+                    $"Sport_{model.SportName.ToString()}",
+                    $"Gender_{user.Gender.ToString()}",
+                    !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+                }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                // --- Age Labels (نفس تقسيمة اللاعب والمدرب بالظبط) ---
+                scoutLabels.Add("Age_Any");
+                int age = model.Age;
+                if (age <= 16) scoutLabels.Add("Age_U16");
+                else if (age <= 18) scoutLabels.Add("Age_U18");
+                else if (age <= 21) scoutLabels.Add("Age_U21");
+                else if (age <= 24) scoutLabels.Add("Age_22_24");
+                else if (age <= 28) scoutLabels.Add("Age_25_28");
+                else if (age <= 32) scoutLabels.Add("Age_29_32");
+                else scoutLabels.Add("Age_Veteran");
+
+                // --- Experience Labels (تطابق اللوجيك بتاع الفرص) ---
+                scoutLabels.Add("Experience_Any");
+                int exp = model.YearsOfExperience;
+
+                if (exp < 3)
+                    scoutLabels.Add("Experience_Beginner"); // أقل من 3 سنين
+                else if (exp <= 7)
+                    scoutLabels.Add("Experience_Intermediate"); // من 3 لـ 7 سنين
+                else
+                    scoutLabels.Add("Experience_Expert"); // أكتر من 7 سنين
+
+                // فلترة الليبلز الفاضية (null) ودمجها
+                var finalLabels = scoutLabels.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                scoutProfile.GorseLabels = string.Join(",", finalLabels);
+                // --- نهاية إضافة Gorse Labels ---
 
                 _context.Scouts.Add(scoutProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Scout);
 
                 await _context.SaveChangesAsync();
+                _ = _recommendationService.SyncUserAsync(user.Id, scoutProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile", "Scout" }, scoutLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Scout registered successfully! Please login.");
@@ -225,7 +375,7 @@ namespace SportsInBLL.Services
                     UserName = model.Email,
                     Location = model.Location,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl 
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
@@ -245,10 +395,24 @@ namespace SportsInBLL.Services
                     });
                 }
 
+                // --- بداية إضافة Gorse Labels للنادي ---
+                var clubLabels = new List<string>
+            {
+                "Profile",
+                "Role_Club",
+                !string.IsNullOrEmpty(user.Name.FirstName) ? $"Club_{user.Name.FirstName.Replace(" ", "")}" : null,
+                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                clubProfile.GorseLabels = string.Join(",", clubLabels);
+                // --- نهاية إضافة Gorse Labels ---
+
                 _context.Clubs.Add(clubProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Club);
 
                 await _context.SaveChangesAsync();
+                _ = _recommendationService.SyncUserAsync(user.Id, clubProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, clubLabels);
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Club registered successfully! Please login.");
@@ -277,7 +441,7 @@ namespace SportsInBLL.Services
                     UserName = model.Email,
                     Location = model.Location,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl 
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
@@ -288,11 +452,26 @@ namespace SportsInBLL.Services
                     AppUserId = user.Id,
                     Industry = model.Industry
                 };
+                // --- بداية إضافة Gorse Labels للمؤسسة ---
+                var instituteLabels = new List<string>
+            {
+                "Profile",
+                "Role_Institute",
+                !string.IsNullOrEmpty(model.Industry) ? $"Industry_{model.Industry.Replace(" ", "")}" : null,
+                !string.IsNullOrEmpty(model.Location) ? $"Location_{model.Location.Replace(" ", "")}" : null
+            }.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+                instituteProfile.GorseLabels = string.Join(",", instituteLabels);
+                // --- نهاية إضافة Gorse Labels ---
+
 
                 _context.Institutes.Add(instituteProfile);
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Institute);
 
                 await _context.SaveChangesAsync();
+                _ = _recommendationService.SyncUserAsync(user.Id, instituteProfile.GorseLabels);
+                _ = _recommendationService.SyncItemAsync(user.Id, new List<string> { "profile" }, instituteLabels);
+
                 await transaction.CommitAsync();
 
                 return AuthResponseDto.Success("Institute registered successfully! Please login.");
@@ -322,13 +501,17 @@ namespace SportsInBLL.Services
                     Location = model.Location,
                     Gender = model.Gender,
                     IsAgree = model.IsAgree,
-                    ProfilePicture = model.ProfilePictureUrl   
+                    ProfilePicture = model.ProfilePictureUrl
                 };
 
                 var result = await _userManager.CreateAsync(user, model.Password);
                 if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null!);
 
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+                _ = _recommendationService.SyncUserAsync(user.Id, "");
+
+                // مش محتاجين SaveChanges هنا لأن CreateAsync و AddToRoleAsync بيعملوا Save
+
 
                 await transaction.CommitAsync();
 
@@ -505,7 +688,11 @@ namespace SportsInBLL.Services
             return AuthResponseDto.FromIdentityResult(result, null);
         }
 
-        // --- 13. فانكشن اللوجين بجوجل (نسخة الموبايل) ---
+
+
+
+        // --- 13. فانكشن اللوجين بجوجل (نسخة الموبايل) ---
+        /*
         public async Task<AuthResponseDto> GoogleLoginAsync(string idToken)
         {
             // ★★★ 1. هنجيب الـ ID-ين الاتنين ★★★
@@ -537,6 +724,23 @@ namespace SportsInBLL.Services
                 return AuthResponseDto.Failure("Invalid Google token.", ex.Message);
             }
 
+
+            // ★★★ اللوجيك الذكي لاستخراج الاسم بأي طريقة ممكنة ★★★
+            string fName = payload.GivenName;
+            string lName = payload.FamilyName;
+
+            // إذا لم يرسل جوجل الاسم الأول مفصولاً، نحاول استخراجه من الاسم الكامل
+            if (string.IsNullOrWhiteSpace(fName) && !string.IsNullOrWhiteSpace(payload.Name))
+            {
+                var nameParts = payload.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                fName = nameParts.Length > 0 ? nameParts[0] : "";
+                lName = nameParts.Length > 1 ? string.Join(" ", nameParts.Skip(1)) : "";
+            }
+
+            fName ??= "";
+            lName ??= "";
+
+
             // 3. التوكن سليم، نشوف اليوزر ده عندنا ولا لأ
             var user = await _userManager.FindByEmailAsync(payload.Email);
 
@@ -547,10 +751,11 @@ namespace SportsInBLL.Services
                 {
                     Email = payload.Email,
                     UserName = payload.Email,
-                    Name = new Name { FirstName = payload.GivenName ?? "", SecondName = payload.FamilyName ?? "" },
+                    Name = new Name { FirstName = fName, SecondName = lName }, //{ FirstName = payload.GivenName ?? "", SecondName = payload.FamilyName ?? "" }
                     EmailConfirmed = true, // جاي من جوجل فاكيد confirmed
-                    IsAgree = true // بنفترض إنه موافق
-                };
+                    IsAgree = true,
+                    Location = "Not Specified"
+                };
 
                 var result = await _userManager.CreateAsync(user);
                 if (!result.Succeeded)
@@ -562,6 +767,34 @@ namespace SportsInBLL.Services
                 await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
                 _ = _recommendationService.SyncUserAsync(user.Id, "");
             }
+            else
+            {
+                // --- سيناريو 2: يوزر موجود (تحديث بياناته لو كانت ناقصة) ---
+                bool needsUpdate = false;
+                var currentFirstName = user.Name?.FirstName ?? "";
+                var currentSecondName = user.Name?.SecondName ?? "";
+
+                if (string.IsNullOrWhiteSpace(currentFirstName) && !string.IsNullOrWhiteSpace(fName))
+                {
+                    currentFirstName = fName;
+                    needsUpdate = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(currentSecondName) && !string.IsNullOrWhiteSpace(lName))
+                {
+                    currentSecondName = lName;
+                    needsUpdate = true;
+                }
+
+                if (needsUpdate)
+                {
+                    // إعادة تعيين كائن الـ Name بالكامل لضمان تتبع EF Core للتعديل
+                    user.Name = new Name { FirstName = currentFirstName, SecondName = currentSecondName };
+                    await _userManager.UpdateAsync(user);
+                }
+            }
+
+
 
             // --- سيناريو 2: يوزر موجود أو يوزر جديد (الاتنين واحد) ---
 
@@ -584,9 +817,86 @@ namespace SportsInBLL.Services
                 ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
             };
         }
+        */
 
-        // --- 14. فانكشن التحقق من كود "نسيت الباسورد" (للفلاتر) ---
-        public async Task<AuthResponseDto> VerifyPasswordResetCodeAsync(VerifyCodeDto model)
+
+
+
+        public async Task<AuthResponseDto> GoogleLoginAsync(string idToken)
+        {
+            FirebaseToken decodedToken;
+            try
+            {
+                // 1. التحقق من توكن الفايربيز بدلاً من توكن جوجل الصافي
+                decodedToken = await FirebaseAuth.DefaultInstance.VerifyIdTokenAsync(idToken);
+            }
+            catch (Exception ex)
+            {
+                return AuthResponseDto.Failure("Invalid Firebase token.", ex.Message);
+            }
+
+            // 2. استخراج البيانات من التوكن (Claims)
+            string email = decodedToken.Claims.ContainsKey("email") ? decodedToken.Claims["email"].ToString() : "";
+            string fullName = decodedToken.Claims.ContainsKey("name") ? decodedToken.Claims["name"].ToString() : "";
+
+            // استخراج الاسم الأول والثاني برمجياً كما فعلنا سابقاً
+            var nameParts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string fName = nameParts.Length > 0 ? nameParts[0] : "";
+            string lName = nameParts.Length > 1 ? string.Join(" ", nameParts.Skip(1)) : "";
+
+            // 3. البحث عن المستخدم أو إنشاؤه (نفس المنطق السابق تماماً)
+            var user = await _userManager.FindByEmailAsync(email);
+
+            if (user == null)
+            {
+                user = new AppUser
+                {
+                    Email = email,
+                    UserName = email,
+                    Name = new Name { FirstName = fName, SecondName = lName },
+                    EmailConfirmed = true,
+                    IsAgree = true,
+                    Location = "Not Specified"
+                };
+
+                var result = await _userManager.CreateAsync(user);
+                if (!result.Succeeded) return AuthResponseDto.FromIdentityResult(result, null);
+
+                await _userManager.AddToRoleAsync(user, SeedData.Roles.Other);
+                _ = _recommendationService.SyncUserAsync(user.Id, "");
+            }
+            else
+            {
+                // تحديث الاسم إذا كان فارغاً (اللوجيك الذكي الذي أضفناه)
+                if (string.IsNullOrWhiteSpace(user.Name?.FirstName))
+                {
+                    user.Name = new Name { FirstName = fName, SecondName = lName };
+                    await _userManager.UpdateAsync(user);
+                }
+            }
+
+            // 4. توليد JWT الخاص بـ SportsIn
+            var userType = await GetUserTypeAsync(user);
+            var expiryInMinutes = GetExpiryInMinutes();
+            var appToken = GenerateJwtToken(user.Id, user.Email!, userType, expiryInMinutes);
+
+            return new AuthResponseDto
+            {
+                IsSuccess = true,
+                Token = appToken,
+                UserId = user.Id,
+                UserType = userType,
+                Email = user.Email!,
+                Name = user.Name,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryInMinutes)
+            };
+        }
+
+
+
+
+        // --- 14. فانكشن التحقق من كود "نسيت الباسورد" (للفلاتر) ---
+        public async Task<AuthResponseDto> VerifyPasswordResetCodeAsync(VerifyCodeDto model)
         {
             var user = await _userManager.FindByEmailAsync(model.Email);
             if (user == null)

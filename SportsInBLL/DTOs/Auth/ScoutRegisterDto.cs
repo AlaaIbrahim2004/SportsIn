@@ -1,11 +1,5 @@
 ﻿using SportsInDAL.Data.Entities.Enums;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Runtime.InteropServices.Marshalling;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace SportsInBLL.DTOs
 {
@@ -24,10 +18,12 @@ namespace SportsInBLL.DTOs
         public int YearsOfExperience { get; set; }
 
         [Required(ErrorMessage = "Sport name is required.")]
-        public SportType SportName { get; set; } 
+        public SportType SportName { get; set; }
 
         [Required(ErrorMessage = "Gender is required.")]
         public Gender Gender { get; set; }
+        public int Age { get; set; }
+
 
     }
 }

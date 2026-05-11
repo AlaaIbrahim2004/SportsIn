@@ -27,5 +27,9 @@ namespace SportsInDAL.Data.Entities.Notifications
 
         // 6. State
         public bool IsRead { get; set; } = false;
+
+        public bool RequiresAction { get; set; } = false;
+
+        public string? ActionStatus { get; set; }
     }
 }

@@ -40,6 +40,8 @@ namespace SportsInBLL.DTOs
 
         [StringLength(50, ErrorMessage = "Position cannot exceed 50 characters.")]
         public string? Position { get; set; } // (Nullable - اختياري)
+
+        public string? CurrentClubName { get; set; }
     }
 
 }
