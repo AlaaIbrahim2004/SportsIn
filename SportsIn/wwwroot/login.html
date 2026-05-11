@@ -30,14 +30,15 @@
         <div class="absolute -bottom-20 -left-20 w-40 h-40 bg-brand opacity-10 rounded-full blur-3xl"></div>
 
         <div class="relative z-10">
-            <!-- 🌟 Logo Area (تم التعديل لتكبير اللوجو وتنسيقه) 🌟 -->
-            <div class="text-center mb-8">
-                <!-- تم تكبير الارتفاع لـ h-24 ليتناسب مع اللوجو العرضي -->
-                <img src="logo.png" alt="SportsIn" class="h-24 mx-auto mb-2 object-contain" onerror="this.style.display='none'; document.getElementById('icon-fallback').style.display='block';">
+            <!-- 🌟 Logo Area (كبرنا اللوجو وظبطنا الارتفاع هنا) 🌟 -->
+            <div class="text-center mb-8 h-24 relative flex justify-center items-center">
+                <!-- ضفنا v=6 عشان نكسر الكاش وتظهر الصورة الجديدة اللي مسحت خلفيتها -->
+                <img src="logo.png?v=6" alt="SportsIn" class="w-full h-full object-contain" onerror="this.style.display='none'; document.getElementById('icon-fallback').style.display='block';">
                 <i id="icon-fallback" class="fa-solid fa-satellite-dish text-brand text-5xl mb-4 hidden"></i>
-                
-                <!-- عنوان أنيق وصغير بدل العنوان الضخم المكرر -->
-                <p class="text-brand font-bold tracking-widest uppercase text-xs mt-4">Admin Control Panel</p>
+            </div>
+            
+            <div class="text-center mb-8">
+                <p class="text-brand font-bold tracking-widest uppercase text-xs mt-2">Admin Control Panel</p>
                 <p class="text-gray-500 text-xs mt-1">Secure Authentication</p>
             </div>
 
@@ -98,7 +99,7 @@
             errorDiv.classList.add('hidden');
 
             try {
-                // ⚠️ رابط تسجيل الدخول ⚠️
+                // ⚠️ تأكد إن الـ Port هنا 7269 شغال معاك صح ⚠️
                 const apiUrl = 'https://localhost:7269/api/Auth/login';
 
                 const response = await fetch(apiUrl, {
@@ -112,7 +113,6 @@
                 }
 
                 const data = await response.json();
-
                 const token = data.token || data.Token || data.message;
 
                 if (token) {

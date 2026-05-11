@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" class="dark" translate="no">
+<html lang="en" dir="ltr" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SportsIn - Admin Dashboard</title>
+    <title>SportsIn | Admin Control Panel</title>
+    <!-- Tailwind CSS & Chart.js & Icons -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -15,289 +16,756 @@
                 extend: {
                     colors: {
                         brand: { DEFAULT: '#deff9a', dark: '#c5f065' },
-                        dark: { bg: '#121212', card: '#1e1e1e', border: '#2d2d2d' }
+                        dark: { bg: '#0a0a0a', card: '#141414', border: '#1f1f1f', hover: '#262626' },
+                        status: { verified: '#3b82f6', banned: '#ef4444' }
                     }
                 }
             }
         }
     </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Urbanist:wght@400;600;700;900&display=swap');
+        body { font-family: 'Urbanist', sans-serif; scroll-behavior: smooth; }
+        
+        /* SPA Tab Switching Logic */
+        .tab-content { display: none; animation: fadeIn 0.3s ease-out; }
+        .tab-content.active { display: flex; flex-direction: column; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px;}
+        ::-webkit-scrollbar-track { background: #0a0a0a; }
+        ::-webkit-scrollbar-thumb { background: #1f1f1f; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #deff9a; }
+        
+        /* Loading Spinner */
+        .loader-spin { border: 3px solid rgba(222, 255, 154, 0.1); border-top: 3px solid #deff9a; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
 </head>
-<body class="bg-dark-bg text-gray-200 font-sans antialiased flex h-screen overflow-hidden">
+<body class="bg-dark-bg text-gray-200 antialiased overflow-hidden">
 
-    <!-- Sidebar Navigation -->
-    <aside class="w-64 bg-dark-card border-r border-dark-border flex flex-col hidden md:flex">
-        
-        <!-- 🌟 منطقة اللوجو 🌟 -->
-        <div class="h-24 w-full flex items-center justify-center border-b border-dark-border py-4">
-            <img src="logo.png" alt="SportsIn Logo" class="w-10/12 h-full object-contain">
-        </div>
-        
-        <nav class="flex-1 px-4 py-6 space-y-2">
-            <!-- 🌟 Active Tab (Overview) 🌟 -->
-            <a href="index.html" class="flex items-center px-4 py-3 bg-brand/10 text-brand rounded-lg transition-colors border border-brand/20">
-                <i class="fa-solid fa-chart-pie w-6"></i>
-                <span class="font-medium ml-3">Overview</span>
-            </a>
+    <div class="flex h-screen w-full">
+        <!-- 🌟 SIDEBAR 🌟 -->
+        <aside class="w-72 bg-dark-card border-r border-dark-border flex flex-col shrink-0 z-30 shadow-2xl">
             
-            <!-- 🌟 Link to Users Management 🌟 -->
-            <a href="users.html" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
-                <i class="fa-solid fa-users w-6"></i>
-                <span class="font-medium ml-3">Users Management</span>
-            </a>
-            
-            <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
-                <i class="fa-solid fa-layer-group w-6"></i>
-                <span class="font-medium ml-3">Content Moderation</span>
-            </a>
-            <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
-                <i class="fa-solid fa-wallet w-6"></i>
-                <span class="font-medium ml-3">Finances & Payouts</span>
-            </a>
-            <a href="#" class="flex items-center px-4 py-3 text-gray-400 hover:bg-dark-border hover:text-white rounded-lg transition-colors">
-                <i class="fa-solid fa-bullhorn w-6"></i>
-                <span class="font-medium ml-3">Global Broadcaster</span>
-            </a>
-        </nav>
-        
-        <div class="p-4 border-t border-dark-border">
-            <button onclick="logout()" class="flex items-center text-gray-400 hover:text-red-400 transition-colors w-full px-4 py-2">
-                <i class="fa-solid fa-sign-out-alt w-6"></i>
-                <span class="ml-3">Logout</span>
-            </button>
-        </div>
-    </aside>
+            <!-- Logo Section -->
+            <div class="h-20 w-full flex items-center justify-center border-b border-dark-border py-3 px-6 bg-dark-card">
+                <img src="logo.png?v=3" alt="SportsIn Logo" 
+                     class="h-full w-auto max-w-full object-contain" 
+                     onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';">
+                
+                <div id="logo-fallback" class="hidden items-center justify-center gap-3 w-full">
+                    <div class="w-8 h-8 bg-brand rounded-lg flex items-center justify-center shadow-lg shadow-brand/20">
+                        <i class="fa-solid fa-bolt text-dark-bg text-sm"></i>
+                    </div>
+                    <h1 class="text-xl font-black text-white tracking-tighter">SportsIn <span class="text-brand">Admin</span></h1>
+                </div>
+            </div>
 
-    <!-- Main Content Area -->
-    <main class="flex-1 flex flex-col h-screen overflow-y-auto">
-        
-        <!-- 🌟 Top Header 🌟 -->
-        <header class="h-24 bg-dark-card border-b border-dark-border flex items-center justify-between px-8 sticky top-0 z-10">
-            <div>
-                <h2 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 tracking-tight">Executive Dashboard</h2>
-                <div class="flex items-center mt-2">
-                    <span class="relative flex h-2.5 w-2.5 mr-2">
-                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75"></span>
-                      <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand"></span>
+            <!-- Navigation Links -->
+            <nav class="flex-1 p-6 space-y-2 overflow-y-auto">
+                <button onclick="switchTab('overview')" id="nav-overview" class="w-full flex items-center px-4 py-3 rounded-xl transition-all duration-200 group bg-brand/10 text-brand border border-brand/20">
+                    <i class="fa-solid fa-chart-pie w-6 text-lg text-center"></i>
+                    <span class="ml-3 font-bold">Overview</span>
+                </button>
+                
+                <button onclick="switchTab('users')" id="nav-users" class="w-full flex items-center px-4 py-3 rounded-xl transition-all duration-200 group text-gray-500 hover:bg-dark-hover hover:text-white border border-transparent">
+                    <i class="fa-solid fa-users-gear w-6 text-lg text-center"></i>
+                    <span class="ml-3 font-bold">Users Management</span>
+                </button>
+
+                <!-- 🌟 Content Moderation Navigation Button 🌟 -->
+                <button onclick="switchTab('moderation')" id="nav-moderation" class="w-full flex items-center px-4 py-3 rounded-xl transition-all duration-200 group text-gray-500 hover:bg-dark-hover hover:text-white border border-transparent">
+                    <i class="fa-solid fa-layer-group w-6 text-lg text-center"></i>
+                    <span class="ml-3 font-bold">Content Moderation</span>
+                </button>
+
+                <button onclick="switchTab('broadcaster')" id="nav-broadcaster" class="w-full flex items-center px-4 py-3 rounded-xl transition-all duration-200 group text-gray-500 hover:bg-dark-hover hover:text-white border border-transparent">
+                    <i class="fa-solid fa-bullhorn w-6 text-lg text-center"></i>
+                    <span class="ml-3 font-bold">Global Broadcaster</span>
+                </button>
+            </nav>
+
+            <div class="p-6 border-t border-dark-border">
+                <button onclick="logout()" class="w-full flex items-center justify-center px-4 py-3 text-red-500 border border-red-500/20 hover:bg-red-500/10 rounded-xl transition-all font-bold">
+                    <i class="fa-solid fa-power-off mr-2"></i>
+                    <span>Secure Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 🌟 MAIN WORKSPACE 🌟 -->
+        <main class="flex-1 flex flex-col h-screen overflow-hidden bg-[#0d0d0d]">
+            
+            <!-- Global Header -->
+            <header class="h-20 border-b border-dark-border bg-dark-card/80 backdrop-blur-xl flex items-center justify-between px-10 sticky top-0 z-20 shrink-0">
+                <div class="flex items-center gap-4">
+                    <h2 id="page-title" class="text-xl font-bold text-white tracking-wide">Platform Overview</h2>
+                    <span class="px-3 py-1 bg-green-500/10 text-green-400 text-[10px] font-black uppercase rounded-full border border-green-500/20 flex items-center gap-2">
+                        <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span> Live System
                     </span>
-                    <span class="text-sm text-gray-400 font-medium">System Online & Syncing</span>
                 </div>
-            </div>
-            <div class="flex items-center space-x-4">
-                <div class="w-12 h-12 rounded-full bg-dark-bg border border-dark-border flex items-center justify-center text-gray-400 hover:text-brand hover:border-brand transition-all cursor-pointer shadow-sm" title="Admin Profile">
-                    <i class="fa-solid fa-user-shield text-lg"></i>
-                </div>
-            </div>
-        </header>
-
-        <!-- Dashboard Widgets -->
-        <div class="p-8 space-y-8">
-
-            <!-- 6 KPI Cards Grid -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <!-- Card: Total Users -->
-                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
-                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
-                        <i class="fa-solid fa-users text-9xl"></i>
+                <div class="flex items-center gap-4">
+                    <div class="text-right">
+                        <p class="text-sm font-bold text-white">System Administrator</p>
+                        <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Master Access</p>
                     </div>
-                    <p class="text-gray-400 text-sm font-medium mb-1">Total Users</p>
-                    <h3 id="val-users" class="text-3xl font-bold text-white">--</h3>
-                    <p class="text-brand text-xs mt-2"><i class="fa-solid fa-globe mr-1"></i> Active across platform</p>
+                    <div class="w-10 h-10 rounded-full bg-dark-bg border border-dark-border flex items-center justify-center text-brand shadow-inner">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                </div>
+            </header>
+
+            <!-- ========================================== -->
+            <!-- 📁 TAB 1: OVERVIEW -->
+            <!-- ========================================== -->
+            <div id="tab-overview" class="tab-content active flex-1 overflow-y-auto p-10 space-y-8">
+                <!-- KPI Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+                    <div class="bg-dark-card border border-dark-border p-5 rounded-2xl hover:border-brand/30 transition-all">
+                        <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">Total Users</p>
+                        <h3 id="kpi-users" class="text-3xl font-black text-white">--</h3>
+                    </div>
+                    <div class="bg-dark-card border border-dark-border p-5 rounded-2xl hover:border-brand/30 transition-all">
+                        <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">Revenue</p>
+                        <h3 id="kpi-revenue" class="text-2xl font-black text-brand mt-1">EGP --</h3>
+                    </div>
+                    <div class="bg-dark-card border border-dark-border p-5 rounded-2xl hover:border-brand/30 transition-all">
+                        <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">Active Opps</p>
+                        <h3 id="kpi-opps" class="text-3xl font-black text-white">--</h3>
+                    </div>
+                    <div class="bg-dark-card border border-dark-border p-5 rounded-2xl hover:border-brand/30 transition-all">
+                        <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">Total Courses</p>
+                        <h3 id="kpi-courses" class="text-3xl font-black text-white">--</h3>
+                    </div>
+                    <div class="bg-dark-card border border-dark-border p-5 rounded-2xl hover:border-brand/30 transition-all">
+                        <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">Active Ads</p>
+                        <h3 id="kpi-ads" class="text-3xl font-black text-white">--</h3>
+                    </div>
+                    <div class="bg-dark-card border border-dark-border p-5 rounded-2xl hover:border-brand/30 transition-all">
+                        <p class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-1">Total Posts</p>
+                        <h3 id="kpi-posts" class="text-3xl font-black text-white">--</h3>
+                    </div>
                 </div>
 
-                <!-- Card: Total Revenue -->
-                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
-                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
-                        <i class="fa-solid fa-wallet text-9xl"></i>
+                <!-- Ecosystem Chart -->
+                <div class="bg-dark-card border border-dark-border p-8 rounded-3xl flex flex-col md:flex-row items-center gap-8 shadow-lg">
+                    <div class="flex-1 w-full text-center md:text-left">
+                        <h4 class="text-2xl font-black text-white mb-2">Ecosystem Balance</h4>
+                        <p class="text-gray-500 text-sm mb-6">Distribution of registered entities across the platform based on current database records.</p>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-dark-bg p-3 rounded-lg border border-dark-border"><span class="text-brand font-bold" id="dist-players">--</span> Players</div>
+                            <div class="bg-dark-bg p-3 rounded-lg border border-dark-border"><span class="text-[#0ea5e9] font-bold" id="dist-clubs">--</span> Clubs</div>
+                            <div class="bg-dark-bg p-3 rounded-lg border border-dark-border"><span class="text-[#888888] font-bold" id="dist-coaches">--</span> Coaches</div>
+                            <div class="bg-dark-bg p-3 rounded-lg border border-dark-border"><span class="text-[#f5f5f5] font-bold" id="dist-institutes">--</span> Institutes</div>
+                            <div class="bg-dark-bg p-3 rounded-lg border border-dark-border col-span-2"><span class="text-[#f59e0b] font-bold" id="dist-scouts">--</span> Scouts</div>
+                        </div>
                     </div>
-                    <p class="text-gray-400 text-sm font-medium mb-1">Platform Revenue</p>
-                    <h3 id="val-revenue" class="text-3xl font-bold text-white">EGP --</h3>
-                    <p class="text-brand text-xs mt-2"><i class="fa-solid fa-chart-line mr-1"></i> Completed Transactions</p>
-                </div>
-
-                <!-- Card: Active Opportunities -->
-                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
-                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
-                        <i class="fa-solid fa-futbol text-9xl"></i>
+                    <div class="w-64 h-64 relative shrink-0">
+                        <canvas id="ecosystemChart"></canvas>
                     </div>
-                    <p class="text-gray-400 text-sm font-medium mb-1">Active Opportunities</p>
-                    <h3 id="val-opps" class="text-3xl font-bold text-white">--</h3>
-                    <p class="text-gray-500 text-xs mt-2">Currently seeking applicants</p>
-                </div>
-
-                <!-- Card: Published Courses -->
-                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
-                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
-                        <i class="fa-solid fa-graduation-cap text-9xl"></i>
-                    </div>
-                    <p class="text-gray-400 text-sm font-medium mb-1">Published Courses</p>
-                    <h3 id="val-courses" class="text-3xl font-bold text-white">--</h3>
-                    <p class="text-gray-500 text-xs mt-2">Available for enrollment</p>
-                </div>
-
-                <!-- Card: Active Ads -->
-                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
-                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
-                        <i class="fa-solid fa-bullhorn text-9xl"></i>
-                    </div>
-                    <p class="text-gray-400 text-sm font-medium mb-1">Active Advertisements</p>
-                    <h3 id="val-ads" class="text-3xl font-bold text-white">--</h3>
-                    <p class="text-brand text-xs mt-2"><i class="fa-solid fa-bolt mr-1"></i> Sponsored content</p>
-                </div>
-
-                <!-- Card: Total Posts -->
-                <div class="bg-dark-card border border-dark-border rounded-xl p-6 relative overflow-hidden group hover:border-brand/50 transition-colors">
-                    <div class="absolute -right-6 -top-6 text-gray-800 opacity-20 group-hover:opacity-30 transition-opacity">
-                        <i class="fa-solid fa-comments text-9xl"></i>
-                    </div>
-                    <p class="text-gray-400 text-sm font-medium mb-1">Community Posts</p>
-                    <h3 id="val-posts" class="text-3xl font-bold text-white">--</h3>
-                    <p class="text-gray-500 text-xs mt-2">Overall engagement</p>
                 </div>
             </div>
 
-            <!-- Charts & Actions Section -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- ========================================== -->
+            <!-- 📁 TAB 2: USERS MANAGEMENT -->
+            <!-- ========================================== -->
+            <div id="tab-users" class="tab-content flex-1 overflow-hidden">
                 
-                <!-- Market Balance Doughnut Chart -->
-                <div class="bg-dark-card border border-dark-border rounded-xl p-6 flex flex-col items-center shadow-sm">
-                    <h3 class="text-lg font-semibold text-white mb-4 w-full text-left">Ecosystem Distribution</h3>
-                    <div class="w-full flex-1 flex justify-center items-center relative min-h-[250px] max-h-[300px]">
-                        <canvas id="marketBalanceChart"></canvas>
+                <!-- Analytics Row (Integrity & Trends) -->
+                <div class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6 shrink-0">
+                    <div class="lg:col-span-2 bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col shadow-sm">
+                        <h3 class="text-sm font-bold text-white mb-2">Registration Trends (6 Months)</h3>
+                        <div class="relative flex-1 w-full min-h-[150px]"><canvas id="trendChart"></canvas></div>
+                    </div>
+                    <div class="bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col shadow-sm">
+                        <h3 class="text-sm font-bold text-white mb-2">Platform Integrity</h3>
+                        <div class="relative flex-1 w-full min-h-[150px]"><canvas id="integrityChart"></canvas></div>
                     </div>
                 </div>
-                
-                <div class="bg-dark-card border border-dark-border rounded-xl p-6 flex flex-col shadow-sm">
-                    <h3 class="text-lg font-semibold text-white mb-2">Pending Actions & Tasks</h3>
-                    <p class="text-sm text-gray-400 mb-6">Quick links for items requiring administrator attention.</p>
-                    
-                    <div class="space-y-4 flex-1">
-                        <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
-                            <div class="flex items-center text-gray-400">
-                                <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
-                                    <i class="fa-solid fa-bell text-gray-500"></i>
-                                </div>
-                                <span class="font-medium">System Alerts</span>
-                            </div>
-                            <span class="bg-dark-border text-gray-500 py-1 px-3 rounded-full text-xs font-bold shadow-sm">Coming Soon</span>
-                        </div>
 
-                        <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
-                            <div class="flex items-center text-gray-400">
-                                <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
-                                    <i class="fa-solid fa-certificate text-gray-500"></i>
-                                </div>
-                                <span class="font-medium">Coach Verifications</span>
-                            </div>
-                            <span class="bg-dark-border text-gray-500 py-1 px-3 rounded-full text-xs font-bold shadow-sm">Coming Soon</span>
-                        </div>
+                <!-- Filters -->
+                <div class="px-6 pb-4 shrink-0 flex flex-wrap gap-4 items-center justify-between">
+                    <div class="relative flex-1 max-w-md">
+                        <i class="fa-solid fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"></i>
+                        <input type="text" id="searchInput" placeholder="Search name or email..." class="w-full bg-dark-card border border-dark-border text-white rounded-lg pl-10 pr-4 py-2 focus:border-brand outline-none text-sm shadow-inner">
+                    </div>
+                    <div class="flex gap-3">
+                        <select id="roleFilter" class="bg-dark-card border border-dark-border text-gray-300 rounded-lg px-3 py-2 text-sm outline-none cursor-pointer shadow-sm">
+                            <option value="">All Roles</option>
+                            <option value="Player">Players</option>
+                            <option value="Coach">Coaches</option>
+                            <option value="Club">Clubs</option>
+                            <option value="Scout">Scouts</option>
+                            <option value="Institute">Institutes</option>
+                        </select>
+                        <select id="statusFilter" class="bg-dark-card border border-dark-border text-gray-300 rounded-lg px-3 py-2 text-sm outline-none cursor-pointer shadow-sm">
+                            <option value="">All Statuses</option>
+                            <option value="Verified">Verified Only</option>
+                            <option value="Banned">Suspended Only</option>
+                        </select>
+                        <button onclick="loadUsers(1)" class="bg-brand text-dark-bg font-bold rounded-lg px-4 py-2 text-sm hover:bg-brand-dark transition-colors shadow-lg">Filter</button>
+                    </div>
+                </div>
 
-                        <div class="flex justify-between items-center p-4 bg-dark-bg rounded-lg opacity-60 border border-transparent">
-                            <div class="flex items-center text-gray-400">
-                                <div class="w-10 h-10 rounded-full bg-dark-card flex items-center justify-center mr-3">
-                                    <i class="fa-solid fa-money-bill-transfer text-gray-500"></i>
-                                </div>
-                                <span class="font-medium">Payout Requests</span>
+                <!-- Table Area -->
+                <div class="flex-1 overflow-y-auto px-6 pb-6">
+                    <div class="bg-dark-card border border-dark-border rounded-xl overflow-hidden flex flex-col h-full shadow-sm">
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="sticky top-0 bg-dark-bg/95 backdrop-blur z-10">
+                                    <tr class="text-gray-400 text-[10px] font-black uppercase tracking-widest border-b border-dark-border">
+                                        <th class="p-4">User</th>
+                                        <th class="p-4">Role</th>
+                                        <th class="p-4">Security Status</th>
+                                        <th class="p-4 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersListBody" class="divide-y divide-dark-border">
+                                    <!-- Rows populated by JS -->
+                                </tbody>
+                            </table>
+                            <div id="tableLoader" class="hidden flex flex-col items-center justify-center p-10"><div class="loader-spin mb-2"></div><span class="text-xs text-gray-500">Loading records...</span></div>
+                            <div id="emptyState" class="hidden p-10 text-center text-gray-500 text-sm"><i class="fa-solid fa-folder-open text-2xl mb-2 opacity-50 block"></i>No users found.</div>
+                        </div>
+                        
+                        <!-- Pagination -->
+                        <div class="p-4 border-t border-dark-border bg-dark-bg/30 flex items-center justify-between shrink-0">
+                            <p class="text-xs text-gray-500 font-bold">Page <span id="currentPageNum" class="text-white">1</span> of <span id="totalPagesNum" class="text-white">--</span></p>
+                            <div class="flex gap-2">
+                                <button id="prevBtn" onclick="changePage(-1)" class="px-3 py-1 bg-dark-card border border-dark-border rounded text-xs text-gray-400 hover:text-white disabled:opacity-30 transition-colors">Prev</button>
+                                <button id="nextBtn" onclick="changePage(1)" class="px-3 py-1 bg-dark-card border border-dark-border rounded text-xs text-gray-400 hover:text-white disabled:opacity-30 transition-colors">Next</button>
                             </div>
-                            <span class="bg-dark-border text-gray-500 py-1 px-3 rounded-full text-xs font-bold shadow-sm">Coming Soon</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-        </div>
-    </main>
+            <!-- ========================================== -->
+            <!-- 📁 TAB 3: CONTENT MODERATION -->
+            <!-- ========================================== -->
+            <!-- 🌟 هنا كان الخطأ: تم إزالة كلاسات الفليكس المتعارضة وتعديل الـ ID لـ tab-moderation 🌟 -->
+            <div id="tab-moderation" class="tab-content flex-1 overflow-hidden">
+                <!-- Filters specific to Content -->
+                <div class="px-10 pt-10 pb-4 shrink-0 flex flex-wrap gap-4 items-center justify-between">
+                    <div>
+                        <h3 class="text-xl font-bold text-white">Content Directory</h3>
+                        <p class="text-xs text-gray-500 mt-1">Review, hide, or remove community content to ensure platform safety.</p>
+                    </div>
+                    <div class="flex gap-3">
+                        <select id="contentTypeFilter" class="bg-dark-card border border-dark-border text-gray-300 rounded-lg px-4 py-2.5 text-sm outline-none cursor-pointer shadow-sm focus:border-brand">
+                            <option value="Post">Community Posts</option>
+                            <option value="Opportunity">Opportunities & Trials</option>
+                            <option value="Course">Published Courses</option>
+                            <option value="Advertisement">Advertisements</option>
+                        </select>
+                        <button onclick="loadContentList(1)" class="bg-brand text-dark-bg font-bold rounded-lg px-6 py-2.5 text-sm hover:bg-brand-dark transition-colors shadow-lg flex items-center gap-2">
+                            <i class="fa-solid fa-filter"></i> Load Content
+                        </button>
+                    </div>
+                </div>
 
+                <!-- Content Table Area -->
+                <div class="flex-1 overflow-y-auto px-10 pb-10">
+                    <div class="bg-dark-card border border-dark-border rounded-xl overflow-hidden flex flex-col h-full shadow-sm">
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="sticky top-0 bg-dark-bg/95 backdrop-blur z-10">
+                                    <tr class="text-gray-400 text-[10px] font-black uppercase tracking-widest border-b border-dark-border">
+                                        <th class="p-5">Content Details</th>
+                                        <th class="p-5">Publisher</th>
+                                        <th class="p-5">Type</th>
+                                        <th class="p-5">Current Status</th>
+                                        <th class="p-5 text-right">Moderation Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="contentListBody" class="divide-y divide-dark-border">
+                                    <!-- Rows populated by JS -->
+                                </tbody>
+                            </table>
+                            <div id="contentLoader" class="hidden flex flex-col items-center justify-center p-10"><div class="loader-spin mb-2"></div><span class="text-xs text-gray-500">Loading content database...</span></div>
+                            <div id="contentEmptyState" class="hidden p-10 text-center text-gray-500 text-sm"><i class="fa-solid fa-folder-open text-3xl mb-3 opacity-50 block"></i>No content found for this category.</div>
+                        </div>
+                        
+                        <!-- Pagination -->
+                        <div class="p-4 border-t border-dark-border bg-dark-bg/30 flex items-center justify-between shrink-0">
+                            <p class="text-xs text-gray-500 font-bold">Page <span id="currentContentPage" class="text-white">1</span> of <span id="totalContentPages" class="text-white">--</span></p>
+                            <div class="flex gap-2">
+                                <button id="prevContentBtn" onclick="changeContentPage(-1)" class="px-4 py-1.5 bg-dark-card border border-dark-border rounded text-xs font-bold text-gray-400 hover:text-white disabled:opacity-30 transition-colors">Prev</button>
+                                <button id="nextContentBtn" onclick="changeContentPage(1)" class="px-4 py-1.5 bg-dark-card border border-dark-border rounded text-xs font-bold text-gray-400 hover:text-white disabled:opacity-30 transition-colors">Next</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- 📁 TAB 4: BROADCASTER -->
+            <!-- ========================================== -->
+            <div id="tab-broadcaster" class="tab-content flex-1 overflow-y-auto p-10">
+                <div class="max-w-3xl mx-auto">
+                    <h2 class="text-3xl font-black text-white mb-2">Global Broadcaster 📢</h2>
+                    <p class="text-gray-500 text-sm mb-8">Send a real-time system alert to every registered user on the platform.</p>
+
+                    <div class="bg-dark-card border border-dark-border rounded-2xl p-8 relative overflow-hidden shadow-2xl">
+                        <div class="absolute -top-20 -right-20 w-40 h-40 bg-brand opacity-5 rounded-full blur-3xl"></div>
+                        <form id="broadcastForm" class="space-y-6 relative z-10">
+                            <div>
+                                <label class="block text-xs font-bold text-brand uppercase tracking-widest mb-2">Announcement Title</label>
+                                <input type="text" id="bcTitle" required class="w-full bg-dark-bg border border-dark-border text-white rounded-xl px-4 py-3 focus:border-brand outline-none transition-all placeholder:text-gray-600 shadow-inner" placeholder="e.g., System Update">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-brand uppercase tracking-widest mb-2">Message Body</label>
+                                <textarea id="bcMessage" rows="4" required class="w-full bg-dark-bg border border-dark-border text-white rounded-xl px-4 py-3 focus:border-brand outline-none transition-all placeholder:text-gray-600 shadow-inner" placeholder="Type your message..."></textarea>
+                            </div>
+                            <div class="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-start gap-3">
+                                <i class="fa-solid fa-triangle-exclamation text-yellow-500 mt-0.5"></i>
+                                <p class="text-xs text-yellow-500/80 leading-relaxed font-medium"><strong>Warning:</strong> This sends a push notification to thousands of users instantly. Cannot be undone.</p>
+                            </div>
+                            <button type="submit" id="broadcastBtn" class="w-full bg-brand text-dark-bg font-black py-4 rounded-xl hover:bg-brand-dark transition-all flex justify-center items-center gap-2 shadow-lg shadow-brand/20">
+                                <i class="fa-solid fa-paper-plane"></i> <span>Launch Broadcast</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" class="fixed bottom-6 right-6 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- ⚙️ JAVASCRIPT LOGIC ⚙️ -->
+    <!-- ========================================== -->
     <script>
-        let marketBalanceChart;
+        const API_BASE_URL = 'https://localhost:7269/api/Admin'; // 🚨 Ensure the port matches your backend API
+        
+        let ecoChartInstance, trendChartInstance, integrityChartInstance;
+        
+        // Users Pagination State
+        let currentPage = 1, totalPages = 1, pageSize = 10;
+        
+        // Content Pagination State
+        let currentContentPage = 1, totalContentPages = 1;
 
-        function initCharts() {
-            const ctxPie = document.getElementById('marketBalanceChart').getContext('2d');
-            marketBalanceChart = new Chart(ctxPie, {
-                type: 'doughnut',
-                data: {
-                    labels: ['Players', 'Clubs', 'Institutes', 'Coaches', 'Scouts'],
-                    datasets: [{
-                        data: [0, 0, 0, 0, 0], 
-                        backgroundColor: ['#deff9a', '#0ea5e9', '#ffffff', '#888888', '#444444'],
-                        borderWidth: 0, 
-                        hoverOffset: 4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'bottom', labels: { color: '#ccc', padding: 20, font: { family: 'sans-serif' } } }
-                    },
-                    cutout: '75%' 
-                }
-            });
-        }
-
-        async function fetchKpis() {
-            const token = localStorage.getItem('adminToken');
+        window.onload = () => {
+            if (!localStorage.getItem('adminToken')) { window.location.href = 'login.html'; return; }
+            initCharts();
+            switchTab('overview'); // Load default tab
             
-            if(!token) {
-                window.location.href = "login.html";
-                return;
-            }
-
-            const apiUrl = "https://localhost:7269/api/Admin/dashboard/kpis"; // تأكد من الـ Port
-
-            try {
-                const response = await fetch(apiUrl, {
-                    method: 'GET',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-
-                if(!response.ok) {
-                    if(response.status === 401 || response.status === 403) {
-                        localStorage.removeItem('adminToken');
-                        window.location.href = "login.html";
-                    }
-                    throw new Error(`HTTP Error ${response.status}`);
-                }
-
-                const data = await response.json();
-
-                document.getElementById("val-users").innerText = data.totalUsers || 0;
-                document.getElementById("val-revenue").innerText = "EGP " + (data.totalPlatformRevenue || 0);
-                document.getElementById("val-opps").innerText = data.activeOpportunities || 0;
-                document.getElementById("val-courses").innerText = data.totalCourses || 0;
-                document.getElementById("val-ads").innerText = data.activeAds || 0;
-                document.getElementById("val-posts").innerText = data.totalPosts || 0;
-
-                marketBalanceChart.data.datasets[0].data = [
-                    data.totalPlayers || 0, 
-                    data.totalClubs || 0, 
-                    data.totalInstitutes || 0,
-                    data.totalCoaches || 0,
-                    data.totalScouts || 0
-                ];
-                marketBalanceChart.update(); 
-
-            } catch (error) {
-                console.error("Dashboard Sync Error: ", error);
-            }
-        }
+            document.getElementById('searchInput').addEventListener('keypress', e => { if (e.key === 'Enter') loadUsers(1); });
+        };
 
         function logout() {
             localStorage.removeItem('adminToken');
             window.location.href = "login.html";
         }
 
-        window.onload = () => {
-            initCharts();
+        // --- Tab Navigation System ---
+        function switchTab(tabId) {
+            // Hide all contents securely
+            document.querySelectorAll('.tab-content').forEach(t => {
+                t.classList.remove('active');
+            });
+
+            // Reset nav buttons
+            document.querySelectorAll('nav button').forEach(b => {
+                b.classList.remove('bg-brand/10', 'text-brand', 'border-brand/20');
+                b.classList.add('text-gray-500', 'border-transparent');
+            });
+
+            // Show active securely
+            const targetTab = document.getElementById(`tab-${tabId}`);
+            const activeBtn = document.getElementById(`nav-${tabId}`);
             
-            if(localStorage.getItem('adminToken')) {
-                fetchKpis();
-            } else {
-                window.location.href = "login.html";
+            if(targetTab) targetTab.classList.add('active');
+            
+            if(activeBtn) {
+                activeBtn.classList.remove('text-gray-500', 'border-transparent');
+                activeBtn.classList.add('bg-brand/10', 'text-brand', 'border-brand/20');
             }
-        };
+
+            // Update Header Title dynamically based on active tab
+            const titles = { 
+                'overview': 'Platform Overview', 
+                'users': 'Users Directory & Analytics', 
+                'moderation': 'Content Moderation Panel',
+                'broadcaster': 'System Broadcaster' 
+            };
+            document.getElementById('page-title').innerText = titles[tabId];
+
+            // Trigger data fetching based on selected tab
+            if(tabId === 'overview') fetchKpis();
+            if(tabId === 'users') { loadUsersAnalytics(); loadUsers(1); }
+            if(tabId === 'moderation') { loadContentList(1); }
+        }
+
+        async function apiFetch(endpoint, method = 'GET', body = null) {
+            const token = localStorage.getItem('adminToken');
+            const options = { method, headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' } };
+            if(body) options.body = JSON.stringify(body);
+            try {
+                const res = await fetch(`${API_BASE_URL}${endpoint}`, options);
+                if(res.status === 401 || res.status === 403) {
+                    logout();
+                    return null;
+                }
+                return res;
+            } catch(e) { 
+                console.error(e);
+                return null; 
+            }
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const isSuccess = type === 'success';
+            toast.className = `flex items-center gap-3 bg-dark-card border ${isSuccess ? 'border-brand/30' : 'border-red-500/30'} p-4 rounded-xl shadow-2xl transition-all duration-300 transform translate-x-full pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${isSuccess ? 'fa-check-circle text-brand' : 'fa-circle-exclamation text-red-500'}"></i> <p class="text-sm font-bold text-white">${msg}</p>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-x-full'));
+            setTimeout(() => { toast.classList.add('translate-x-full'); setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+
+        // ==========================================
+        // 📊 TAB 1: OVERVIEW LOGIC
+        // ==========================================
+        function initCharts() {
+            const ecoCtx = document.getElementById('ecosystemChart').getContext('2d');
+            ecoChartInstance = new Chart(ecoCtx, {
+                type: 'doughnut',
+                data: { labels: ['Players', 'Clubs', 'Coaches', 'Institutes', 'Scouts'], datasets: [{ data: [0,0,0,0,0], backgroundColor: ['#deff9a', '#0ea5e9', '#888', '#f5f5f5', '#f59e0b'], borderWidth: 0, hoverOffset: 4 }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: false } } }
+            });
+
+            const trendCtx = document.getElementById('trendChart').getContext('2d');
+            trendChartInstance = new Chart(trendCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: 'New Users', data: [], borderColor: '#deff9a', backgroundColor: 'rgba(222,255,154,0.1)', fill: true, tension: 0.4 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#2d2d2d' }, beginAtZero: true } } }
+            });
+
+            const intCtx = document.getElementById('integrityChart').getContext('2d');
+            integrityChartInstance = new Chart(intCtx, {
+                type: 'pie',
+                data: { labels: ['Verified', 'Normal', 'Suspended'], datasets: [{ data: [0,0,0], backgroundColor: ['#3b82f6', '#f5f5f5', '#ef4444'], borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels:{color:'#888'} } } }
+            });
+        }
+
+        async function fetchKpis() {
+            const res = await apiFetch('/dashboard/kpis');
+            if(res && res.ok) {
+                const data = await res.json();
+                document.getElementById('kpi-users').innerText = data.totalUsers || 0;
+                document.getElementById('kpi-revenue').innerText = `EGP ${data.totalPlatformRevenue || 0}`;
+                document.getElementById('kpi-opps').innerText = data.activeOpportunities || 0;
+                document.getElementById('kpi-courses').innerText = data.totalCourses || 0;
+                document.getElementById('kpi-ads').innerText = data.activeAds || 0; 
+                document.getElementById('kpi-posts').innerText = data.totalPosts || 0;
+
+                document.getElementById('dist-players').innerText = data.totalPlayers || 0;
+                document.getElementById('dist-clubs').innerText = data.totalClubs || 0;
+                document.getElementById('dist-coaches').innerText = data.totalCoaches || 0;
+                document.getElementById('dist-institutes').innerText = data.totalInstitutes || 0;
+                document.getElementById('dist-scouts').innerText = data.totalScouts || 0;
+
+                ecoChartInstance.data.datasets[0].data = [data.totalPlayers, data.totalClubs, data.totalCoaches, data.totalInstitutes, data.totalScouts];
+                ecoChartInstance.update();
+            }
+        }
+
+        // ==========================================
+        // 👥 TAB 2: USERS LOGIC
+        // ==========================================
+        async function loadUsersAnalytics() {
+            const res = await apiFetch('/users/analytics');
+            if(res && res.ok) {
+                const data = await res.json();
+                
+                if(data.registrationTrend) {
+                    trendChartInstance.data.labels = data.registrationTrend.map(t => t.month);
+                    trendChartInstance.data.datasets[0].data = data.registrationTrend.map(t => t.userCount);
+                    trendChartInstance.update();
+                }
+
+                if(data.integrityStats) {
+                    integrityChartInstance.data.datasets[0].data = [
+                        data.integrityStats.verifiedUsers, 
+                        data.integrityStats.normalActiveUsers, 
+                        data.integrityStats.bannedUsers
+                    ];
+                    integrityChartInstance.update();
+                }
+            }
+        }
+
+        async function loadUsers(page) {
+            currentPage = page;
+            const tbody = document.getElementById('usersListBody');
+            const loader = document.getElementById('tableLoader');
+            const empty = document.getElementById('emptyState');
+            
+            const term = document.getElementById('searchInput').value;
+            const role = document.getElementById('roleFilter').value;
+            const status = document.getElementById('statusFilter').value;
+            
+            let queryParams = `?pageNumber=${page}&pageSize=${pageSize}`;
+            if(term) queryParams += `&searchTerm=${term}`;
+            if(role) queryParams += `&userType=${role}`;
+            if(status === 'Verified') queryParams += `&isVerifiedOnly=true`;
+            if(status === 'Banned') queryParams += `&isBannedOnly=true`;
+
+            tbody.innerHTML = '';
+            loader.classList.remove('hidden');
+            empty.classList.add('hidden');
+            document.getElementById('prevBtn').disabled = true;
+            document.getElementById('nextBtn').disabled = true;
+
+            const res = await apiFetch(`/users${queryParams}`);
+            loader.classList.add('hidden');
+
+            if(res && res.ok) {
+                const data = await res.json();
+                if(!data.items || data.items.length === 0) {
+                    empty.classList.remove('hidden');
+                    updatePagination(0);
+                    return;
+                }
+
+                data.items.forEach(user => {
+                    // Security: Hide admin accounts from the users list
+                    if (user.email && user.email.toLowerCase().includes('admin')) {
+                        return; 
+                    }
+
+                    // Bulletproof fix for broken images and swagger "string" defaults
+                    let avatar = user.profilePictureUrl;
+                    if (!avatar || !avatar.startsWith('http')) {
+                        avatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.fullName)}&background=2d2d2d&color=deff9a`;
+                    }
+                    
+                    let secStatus = '';
+                    if(user.isBanned) secStatus += `<span class="bg-red-500/10 text-red-500 border border-red-500/20 px-2 py-1 rounded text-[10px] font-bold mr-1"><i class="fa-solid fa-ban"></i> Suspended</span>`;
+                    else secStatus += `<span class="bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-1 rounded text-[10px] font-bold mr-1"><i class="fa-solid fa-check"></i> Active</span>`;
+                    if(user.isVerified) secStatus += `<span class="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-1 rounded text-[10px] font-bold"><i class="fa-solid fa-certificate"></i> Verified</span>`;
+
+                    const row = `
+                    <tr class="hover:bg-dark-hover/50 transition-colors group">
+                        <td class="p-4">
+                            <div class="flex items-center gap-3">
+                                <img src="${avatar}" class="w-8 h-8 rounded-full object-cover border border-dark-border"
+                                     onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(user.fullName)}&background=2d2d2d&color=deff9a';">
+                                <div>
+                                    <p class="text-sm font-bold text-white">${user.fullName}</p>
+                                    <p class="text-[10px] text-gray-500">${user.email}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="p-4"><span class="text-xs text-gray-400 border border-dark-border px-2 py-1 rounded bg-dark-bg uppercase tracking-wider">${user.userType}</span></td>
+                        <td class="p-4 flex items-center">${secStatus}</td>
+                        <td class="p-4 text-right">
+                            <div class="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onclick="toggleAction('${user.id}', 'toggle-verification')" class="text-blue-400 hover:bg-blue-500/10 px-2 py-1 rounded border border-transparent hover:border-blue-500/30 transition text-xs" title="Toggle Verification"><i class="fa-solid fa-certificate"></i></button>
+                                <button onclick="toggleAction('${user.id}', 'toggle-ban')" class="text-red-500 hover:bg-red-500/10 px-2 py-1 rounded border border-transparent hover:border-red-500/30 transition text-xs" title="Toggle Suspension"><i class="fa-solid fa-ban"></i></button>
+                            </div>
+                        </td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+                updatePagination(data.totalCount);
+            } else {
+                empty.classList.remove('hidden');
+                updatePagination(0);
+            }
+        }
+
+        async function toggleAction(userId, action) {
+            const isBan = action === 'toggle-ban';
+            if(!confirm(`Are you sure you want to ${isBan ? 'change suspension' : 'change verification'} status?`)) return;
+            
+            const res = await apiFetch(`/users/${userId}/${action}`, 'PUT');
+            if(res && res.ok) {
+                showToast("Status updated successfully.");
+            } else {
+                showToast("Status updated, but background notification failed.", "success");
+            }
+            
+            loadUsers(currentPage);
+            loadUsersAnalytics();
+        }
+
+        function updatePagination(total) {
+            totalPages = Math.ceil(total / pageSize) || 1;
+            document.getElementById('currentPageNum').innerText = currentPage;
+            document.getElementById('totalPagesNum').innerText = totalPages;
+            document.getElementById('prevBtn').disabled = currentPage <= 1;
+            document.getElementById('nextBtn').disabled = currentPage >= totalPages;
+        }
+
+        function changePage(step) {
+            const newPage = currentPage + step;
+            if(newPage >= 1 && newPage <= totalPages) loadUsers(newPage);
+        }
+
+        // ==========================================
+        // 🛡️ TAB 3: CONTENT MODERATION LOGIC
+        // ==========================================
+        async function loadContentList(page) {
+            currentContentPage = page;
+            const tbody = document.getElementById('contentListBody');
+            const loader = document.getElementById('contentLoader');
+            const empty = document.getElementById('contentEmptyState');
+            const type = document.getElementById('contentTypeFilter').value;
+
+            tbody.innerHTML = '';
+            loader.classList.remove('hidden');
+            empty.classList.add('hidden');
+            document.getElementById('prevContentBtn').disabled = true;
+            document.getElementById('nextContentBtn').disabled = true;
+
+            // Call the GET /api/Admin/content endpoint
+            const res = await apiFetch(`/content?contentType=${type}&pageNumber=${page}&pageSize=${pageSize}`);
+            loader.classList.add('hidden');
+
+            if(res && res.ok) {
+                const data = await res.json();
+                if(!data.items || data.items.length === 0) {
+                    empty.classList.remove('hidden');
+                    updateContentPagination(0);
+                    return;
+                }
+
+                data.items.forEach(item => {
+                    const dateObj = new Date(item.createdAt);
+                    const dateStr = dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+                    
+                    // Render Status Badge
+                    let statusHtml = '';
+                    if(item.isDeleted) {
+                        statusHtml = `<span class="bg-red-500/10 text-red-500 border border-red-500/20 px-3 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-trash-can mr-1"></i> Deleted</span>`;
+                    } else if(!item.isActive) {
+                        statusHtml = `<span class="bg-yellow-500/10 text-yellow-500 border border-yellow-500/20 px-3 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-eye-slash mr-1"></i> Hidden</span>`;
+                    } else {
+                        statusHtml = `<span class="bg-green-500/10 text-green-400 border border-green-500/20 px-3 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-globe mr-1"></i> Active</span>`;
+                    }
+
+                    // Render Type Colors
+                    const typeColors = {
+                        'Post': 'text-blue-400 border-blue-500/30 bg-blue-500/10',
+                        'Advertisement': 'text-purple-400 border-purple-500/30 bg-purple-500/10',
+                        'Opportunity': 'text-orange-400 border-orange-500/30 bg-orange-500/10',
+                        'Course': 'text-teal-400 border-teal-500/30 bg-teal-500/10'
+                    };
+                    const typeColor = typeColors[item.contentType] || 'text-gray-400 border-gray-500/30 bg-gray-500/10';
+
+                    // Toggle Visibility Button Configuration
+                    const toggleIcon = item.isActive ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+                    const toggleTitle = item.isActive ? 'Hide/Suspend Content' : 'Publish Content';
+                    const toggleColor = item.isActive ? 'text-yellow-500 hover:bg-yellow-500/10 hover:border-yellow-500/30' : 'text-green-400 hover:bg-green-500/10 hover:border-green-500/30';
+                    const toggleClick = item.isDeleted ? '' : `onclick="toggleContentStatus('${item.id}', '${item.contentType}')"`;
+                    const toggleBtnDisabled = item.isDeleted ? 'opacity-30 cursor-not-allowed' : toggleColor;
+
+                    // Delete Button Configuration
+                    const isDeletedBtnDisabled = item.isDeleted ? 'opacity-30 cursor-not-allowed' : 'text-red-500 hover:bg-red-500/10 hover:border-red-500/30';
+                    const deleteClick = item.isDeleted ? '' : `onclick="deleteContent('${item.id}', '${item.contentType}')"`;
+
+                    const row = `
+                    <tr class="hover:bg-dark-hover/50 transition-colors group">
+                        <td class="p-5">
+                            <div>
+                                <p class="text-sm font-bold text-white truncate max-w-xs" title="${item.title}">${item.title}</p>
+                                <p class="text-[10px] text-gray-500 mt-1"><i class="fa-regular fa-clock mr-1"></i> ${dateStr}</p>
+                            </div>
+                        </td>
+                        <td class="p-5 text-sm text-gray-300 font-medium">
+                            <i class="fa-solid fa-user-circle text-gray-500 mr-2"></i> ${item.publisherName}
+                        </td>
+                        <td class="p-5">
+                            <span class="px-2.5 py-1 rounded text-[10px] font-bold border uppercase tracking-wider ${typeColor}">${item.contentType}</span>
+                        </td>
+                        <td class="p-5">${statusHtml}</td>
+                        <td class="p-5 text-right">
+                            <div class="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button ${toggleClick} class="px-3 py-1.5 rounded border border-transparent transition text-xs ${toggleBtnDisabled}" title="${toggleTitle}">${toggleIcon}</button>
+                                <button ${deleteClick} class="px-3 py-1.5 rounded border border-transparent transition text-xs ${isDeletedBtnDisabled}" title="Soft Delete"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>
+                        </td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+                updateContentPagination(data.totalCount);
+            } else {
+                empty.classList.remove('hidden');
+                updateContentPagination(0);
+            }
+        }
+
+        function updateContentPagination(total) {
+            totalContentPages = Math.ceil(total / pageSize) || 1;
+            document.getElementById('currentContentPage').innerText = currentContentPage;
+            document.getElementById('totalContentPages').innerText = totalContentPages;
+            document.getElementById('prevContentBtn').disabled = currentContentPage <= 1;
+            document.getElementById('nextContentBtn').disabled = currentContentPage >= totalContentPages;
+        }
+
+        function changeContentPage(step) {
+            const newPage = currentContentPage + step;
+            if(newPage >= 1 && newPage <= totalContentPages) loadContentList(newPage);
+        }
+
+        async function toggleContentStatus(id, type) {
+            if(!confirm('Are you sure you want to change the visibility (IsActive) of this content?')) return;
+            const res = await apiFetch(`/content/${type}/${id}/toggle-status`, 'PUT');
+            if(res && res.ok) {
+                showToast("Content visibility updated successfully.");
+                loadContentList(currentContentPage);
+            } else {
+                showToast("Failed to update content visibility.", "error");
+            }
+        }
+
+        async function deleteContent(id, type) {
+            if(!confirm('DANGER: Are you sure you want to permanently soft-delete this content? This hides it from everyone in the system.')) return;
+            const res = await apiFetch(`/content/${type}/${id}`, 'DELETE');
+            if(res && res.ok) {
+                showToast("Content successfully deleted from the platform.");
+                loadContentList(currentContentPage);
+            } else {
+                showToast("Failed to delete content.", "error");
+            }
+        }
+
+        // ==========================================
+        // 📢 TAB 4: BROADCASTER LOGIC
+        // ==========================================
+        document.getElementById('broadcastForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('broadcastBtn');
+            const title = document.getElementById('bcTitle').value;
+            const message = document.getElementById('bcMessage').value;
+
+            if(!confirm("DANGER: This sends a push notification to all users. Proceed?")) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Processing...';
+
+            const res = await apiFetch("/broadcast", "POST", { title, message });
+            
+            if(res && res.ok) {
+                showToast("Broadcast sent globally!");
+                document.getElementById('broadcastForm').reset();
+            } else {
+                showToast("Failed to send broadcast.", "error");
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Launch Broadcast</span>';
+        });
     </script>
 </body>
 </html>

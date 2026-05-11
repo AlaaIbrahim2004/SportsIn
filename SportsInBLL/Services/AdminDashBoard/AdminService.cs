@@ -55,11 +55,13 @@ namespace SportsInBLL.Services.AdminDashBoard
 
             var result = await _cache.GetOrCreateAsync(cacheKey, async entry =>
             {
-                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
 
+                var adminUsers = await _userManager.GetUsersInRoleAsync(SportsInDAL.Data.SeedData.Roles.Admin);
+                var adminIds = adminUsers.Select(a => a.Id).ToList();
 
                 // 1. User Distribution Stats (For the Pie Chart - 4 Categories)
-                var totalUsers = await _userManager.Users.CountAsync();
+                var totalUsers = await _userManager.Users.CountAsync(u => !adminIds.Contains(u.Id));
                 var totalPlayers = await _unitOfWork.GetRepository<Player>().GetQueryable().CountAsync();
                 var totalClubs = await _unitOfWork.GetRepository<Club>().GetQueryable().CountAsync();
                 var totalInstitutes = await _unitOfWork.GetRepository<Institute>().GetQueryable().CountAsync();
@@ -115,9 +117,12 @@ namespace SportsInBLL.Services.AdminDashBoard
         {
             try
             {
-                // 1. Base Query with NoTracking for ultimate read performance
-                var query = _userManager.Users.AsNoTracking();
+                var admins = await _userManager.GetUsersInRoleAsync(SportsInDAL.Data.SeedData.Roles.Admin);
+                var adminIds = admins.Select(a => a.Id).ToList();
 
+                // 1. Base Query with NoTracking
+                var query = _userManager.Users.AsNoTracking()
+                            .Where(u => !adminIds.Contains(u.Id));
                 // 2. Apply Dynamic Filters
                 if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
                 {
@@ -206,7 +211,7 @@ namespace SportsInBLL.Services.AdminDashBoard
                     {
                         AppUserId = adminId,
                         ActionType = user.IsVerified ? ActivityAction.Verify : ActivityAction.Unverify,
-                        EntityType = ActivityEntity.User,
+                        EntityType = ActivityEntity.user,
                         EntityId = targetUserId,
                         AdditionalInfo = $"Verification status changed to {user.IsVerified}"
                     });
@@ -216,15 +221,23 @@ namespace SportsInBLL.Services.AdminDashBoard
                     //  In-App Notification Logic: Only notify if they got verified (not unverified) 
                     if (user.IsVerified)
                     {
-                        await _notificationService.SendNotificationAsync(
-                            receiverIds: new List<string> { targetUserId },
-                            senderId: adminId,
-                            title: "Account Verified \u2705", // Checkmark emoji
-                            body: "Congratulations! Your account has been officially verified by SportsIn Administration.",
-                            type: NotificationType.SystemAlert, // Assuming 11 is SystemAlert
-                            relatedEntityId: targetUserId
-                        );
+                        try
+                        {
+                            await _notificationService.SendNotificationAsync(
+                                receiverIds: new List<string> { targetUserId },
+                                senderId: adminId,
+                                title: "Account Verified \u2705", // Checkmark emoji
+                                body: "Congratulations! Your account has been officially verified by SportsIn Administration.",
+                                type: NotificationType.SystemAlert, // Assuming 11 is SystemAlert
+                                relatedEntityId: targetUserId
+                            );
+                        }
+                        catch (Exception notificationEx)
+                        {
+                            _logger.LogWarning(notificationEx, "Failed to send verification notification to {UserId}, but verification was applied in DB.", targetUserId);
+                        }
                     }
+
                     _cache.Remove("AdminUsersAnalytics");
                     _cache.Remove("AdminDashboardKpis");
                     return true;
@@ -262,7 +275,7 @@ namespace SportsInBLL.Services.AdminDashBoard
                     {
                         AppUserId = adminId,
                         ActionType = newBanStatus ? ActivityAction.Ban : ActivityAction.Unban,
-                        EntityType = ActivityEntity.User,
+                        EntityType = ActivityEntity.user,
                         EntityId = targetUserId,
                         AdditionalInfo = $"User Ban status changed to {newBanStatus}"
                     });
@@ -282,11 +295,14 @@ namespace SportsInBLL.Services.AdminDashBoard
                             <p>Regards,<br>SportsIn Administration</p>";
 
                         // Send the email in a "Fire and Forget" manner so it doesn't slow down the admin dashboard
-                        _ = _emailSender.SendEmailAsync(userToBan.Email, emailSubject, emailBody)
-                            .ContinueWith(t =>
-                            {
-                                if (t.IsFaulted) _logger.LogError(t.Exception, "Failed to send Ban Email to {Email}", userToBan.Email);
-                            });
+                        try
+                        {
+                            await _emailSender.SendEmailAsync(userToBan.Email, emailSubject, emailBody);
+                        }
+                        catch (Exception emailEx)
+                        {
+                            _logger.LogWarning(emailEx, "Failed to send Ban Email to {Email}, but ban was applied in DB.", userToBan.Email);
+                        }
                     }
                     _cache.Remove("AdminUsersAnalytics");
                     _cache.Remove("AdminDashboardKpis");
@@ -312,12 +328,15 @@ namespace SportsInBLL.Services.AdminDashBoard
             {
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
 
+                var admins = await _userManager.GetUsersInRoleAsync(SportsInDAL.Data.SeedData.Roles.Admin);
+                var adminIds = admins.Select(a => a.Id).ToList();
+
                 var analytics = new UsersAnalyticsDto();
 
                 // A- Platform Integrity Stats - 3 extremely fast Queries
-                analytics.IntegrityStats.BannedUsers = await _userManager.Users.CountAsync(u => u.IsBanned);
-                analytics.IntegrityStats.VerifiedUsers = await _userManager.Users.CountAsync(u => u.IsVerified && !u.IsBanned);
-                analytics.IntegrityStats.NormalActiveUsers = await _userManager.Users.CountAsync(u => !u.IsVerified && !u.IsBanned);
+                analytics.IntegrityStats.BannedUsers = await _userManager.Users.CountAsync(u => u.IsBanned && !adminIds.Contains(u.Id));
+                analytics.IntegrityStats.VerifiedUsers = await _userManager.Users.CountAsync(u => u.IsVerified && !u.IsBanned && !adminIds.Contains(u.Id));
+                analytics.IntegrityStats.NormalActiveUsers = await _userManager.Users.CountAsync(u => !u.IsVerified && !u.IsBanned && !adminIds.Contains(u.Id));
 
                 // B- Registration growth stats over the last 6 months (Registration Trend)
                 var sixMonthsAgo = DateTime.UtcNow.AddMonths(-5); // Getting 6 months including the current month
@@ -351,6 +370,211 @@ namespace SportsInBLL.Services.AdminDashBoard
             });
             return resuult ?? new UsersAnalyticsDto();
         }
+
+
+        public async Task<bool> BroadcastSystemNotificationAsync(string title, string message, string adminId)
+        {
+            try
+            {
+                var allUserIds = await _userManager.Users
+                    .Where(u => u.Id != adminId)
+                    .Select(u => u.Id)
+                    .ToListAsync();
+
+                if (!allUserIds.Any()) return true;
+
+                return await _notificationService.SendNotificationAsync(
+                    receiverIds: allUserIds,
+                    senderId: adminId,
+                    title: "📢 " + title,
+                    body: message,
+                    type:NotificationType.SystemAlert,
+                    relatedEntityId: null
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Global Broadcast Failed.");
+                return false;
+            }
+        }
+
+
+        // CONTENT MODERATION LOGIC
+        // =====================================================================
+
+        /// <summary>
+        /// Retrieves a paginated list of content based on the requested type.
+        /// </summary>
+        public async Task<PagedResultDto<AdminContentListDto>> GetPlatformContentAsync(string contentType, int pageNumber = 1, int pageSize = 10)
+        {
+            var type = contentType.ToLower().Trim();
+            int totalCount = 0;
+            var items = new List<AdminContentListDto>();
+
+            try
+            {
+                if (type == "post")
+                {
+                    var query = _unitOfWork.GetRepository<Post>().GetQueryable().AsNoTracking().Where(x => !x.IsDeleted);
+                    totalCount = await query.CountAsync();
+                    items = await query.OrderByDescending(x => x.CreatedAt).Skip((pageNumber - 1) * pageSize).Take(pageSize)
+                        .Select(x => new AdminContentListDto { Id = x.Id, ContentType = "Post", Title = x.Title, PublisherName = x.AppUser.Name.FirstName + " " + x.AppUser.Name.SecondName, CreatedAt = x.CreatedAt, IsActive = x.IsActive, IsDeleted = x.IsDeleted })
+                        .ToListAsync();
+                }
+                else if (type == "advertisement")
+                {
+                    var query = _unitOfWork.GetRepository<Advertisement>().GetQueryable().AsNoTracking().Where(x => !x.IsDeleted);
+                    totalCount = await query.CountAsync();
+                    items = await query.OrderByDescending(x => x.CreatedAt).Skip((pageNumber - 1) * pageSize).Take(pageSize)
+                        .Select(x => new AdminContentListDto { Id = x.Id, ContentType = "Advertisement", Title = x.Title, PublisherName = x.AppUser.Name.FirstName + " " + x.AppUser.Name.SecondName, CreatedAt = x.CreatedAt, IsActive = x.IsActive, IsDeleted = x.IsDeleted })
+                        .ToListAsync();
+                }
+                else if (type == "opportunity")
+                {
+                    var query = _unitOfWork.GetRepository<Opportunity>().GetQueryable().AsNoTracking().Where(x => !x.IsDeleted);
+                    totalCount = await query.CountAsync();
+                    items = await query.OrderByDescending(x => x.CreatedAt).Skip((pageNumber - 1) * pageSize).Take(pageSize)
+                        .Select(x => new AdminContentListDto { Id = x.Id, ContentType = "Opportunity", Title = x.Title, PublisherName = x.Publisher.Name.FirstName + " " + x.Publisher.Name.SecondName, CreatedAt = x.CreatedAt, IsActive = x.IsActive, IsDeleted = x.IsDeleted })
+                        .ToListAsync();
+                }
+                else if (type == "course")
+                {
+                    // Note: Ensure Course entity uses Guid for Id and has AppUser relation configured
+                    var query = _unitOfWork.GetRepository<Course>().GetQueryable().AsNoTracking().Where(x => !x.IsDeleted);
+                    totalCount = await query.CountAsync();
+                    items = await query.OrderByDescending(x => x.CreatedAt).Skip((pageNumber - 1) * pageSize).Take(pageSize)
+                        .Select(x => new AdminContentListDto { Id = x.Id, ContentType = "Course", Title = x.Title, PublisherName = x.AppUser.Name.FirstName + " " + x.AppUser.Name.SecondName, CreatedAt = x.CreatedAt, IsActive = true, IsDeleted = x.IsDeleted }) // Assuming Course is always active if not deleted
+                        .ToListAsync();
+                }
+
+                return new PagedResultDto<AdminContentListDto> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching content list for Admin. Type: {ContentType}", type);
+                return new PagedResultDto<AdminContentListDto> { PageNumber = pageNumber, PageSize = pageSize };
+            }
+        }
+
+        /// <summary>
+        /// Toggles the IsActive status (Deactivate/Activate) of a specific content.
+        /// </summary>
+        public async Task<bool> ToggleContentStatusAsync(string contentType, Guid contentId, string adminId)
+        {
+            var type = contentType.ToLower().Trim();
+            try
+            {
+                bool newStatus = false;
+
+                if (type == "post")
+                {
+                    var post = await _unitOfWork.GetRepository<Post>().GetByIdAsync(contentId);
+                    if (post == null) return false;
+                    post.IsActive = !post.IsActive;
+                    newStatus = post.IsActive;
+                    _unitOfWork.GetRepository<Post>().Update(post);
+                }
+                else if (type == "advertisement")
+                {
+                    var ad = await _unitOfWork.GetRepository<Advertisement>().GetByIdAsync(contentId);
+                    if (ad == null) return false;
+                    ad.IsActive = !ad.IsActive;
+                    newStatus = ad.IsActive;
+                    _unitOfWork.GetRepository<Advertisement>().Update(ad);
+                }
+                else if (type == "opportunity")
+                {
+                    var opp = await _unitOfWork.GetRepository<Opportunity>().GetQueryable().FirstOrDefaultAsync(o => o.Id == contentId);
+                    if (opp == null) return false;
+                    opp.IsActive = !opp.IsActive;
+                    newStatus = opp.IsActive;
+                    _unitOfWork.GetRepository<Opportunity>().Update(opp);
+                }
+                else
+                {
+                    return false; // Type not supported for Toggle
+                }
+
+                // Log the action for accountability
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(new ActivityLog
+                {
+                    AppUserId = adminId,
+                    ActionType = newStatus ? ActivityAction.Activate : ActivityAction.Deactivate,
+                    EntityType = Enum.Parse<ActivityEntity>(contentType, true),
+                    EntityId = contentId.ToString(),
+                    AdditionalInfo = $"Admin toggled content visibility to: {newStatus}"
+                });
+
+                return await _unitOfWork.CompleteAsync() > 0;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error toggling content status. ID: {ContentId}", contentId);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Applies a Soft Delete (IsDeleted = true) to completely remove content from public view.
+        /// </summary>
+        public async Task<bool> DeleteContentAsync(string contentType, Guid contentId, string adminId)
+        {
+            var type = contentType.ToLower().Trim();
+            try
+            {
+                if (type == "post")
+                {
+                    var post = await _unitOfWork.GetRepository<Post>().GetByIdAsync(contentId);
+                    if (post == null || post.IsDeleted) return false;
+                    post.IsDeleted = true;
+                    _unitOfWork.GetRepository<Post>().Update(post);
+                }
+                else if (type == "advertisement")
+                {
+                    var ad = await _unitOfWork.GetRepository<Advertisement>().GetByIdAsync(contentId);
+                    if (ad == null || ad.IsDeleted) return false;
+                    ad.IsDeleted = true;
+                    _unitOfWork.GetRepository<Advertisement>().Update(ad);
+                }
+                else if (type == "opportunity")
+                {
+                    var opp = await _unitOfWork.GetRepository<Opportunity>().GetQueryable().FirstOrDefaultAsync(o => o.Id == contentId);
+                    if (opp == null || opp.IsDeleted) return false;
+                    opp.IsDeleted = true;
+                    _unitOfWork.GetRepository<Opportunity>().Update(opp);
+                }
+                else if (type == "course")
+                {
+                    var course = await _unitOfWork.GetRepository<Course>().GetByIdAsync(contentId);
+                    if (course == null || course.IsDeleted) return false;
+                    course.IsDeleted = true;
+                    _unitOfWork.GetRepository<Course>().Update(course);
+                }
+                else
+                {
+                    return false;
+                }
+
+                // Log the forceful deletion action
+                await _unitOfWork.GetRepository<ActivityLog>().AddAsync(new ActivityLog
+                {
+                    AppUserId = adminId,
+                    ActionType = ActivityAction.Delete,
+                    EntityType = Enum.Parse<ActivityEntity>(contentType, true),
+                    EntityId = contentId.ToString(),
+                    AdditionalInfo = "Admin enforced soft-delete on this content."
+                });
+
+                return await _unitOfWork.CompleteAsync() > 0;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error soft-deleting content. ID: {ContentId}", contentId);
+                return false;
+            }
+        }
+
 
     }
 }
