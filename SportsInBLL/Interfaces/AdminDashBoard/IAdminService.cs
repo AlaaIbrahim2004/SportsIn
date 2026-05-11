@@ -21,5 +21,15 @@ namespace SportsInBLL.Interfaces.AdminDashBoard
 
         Task<UsersAnalyticsDto> GetUsersAnalyticsAsync();
 
+        Task<bool> BroadcastSystemNotificationAsync(string title, string message, string adminId);
+
+        // =====================================================================
+        // CONTENT MODERATION METHODS
+        // =====================================================================
+        Task<PagedResultDto<AdminContentListDto>> GetPlatformContentAsync(string contentType, int pageNumber = 1, int pageSize = 10);
+        Task<bool> ToggleContentStatusAsync(string contentType, Guid contentId, string adminId);
+        Task<bool> DeleteContentAsync(string contentType, Guid contentId, string adminId);
     }
+
 }
+
