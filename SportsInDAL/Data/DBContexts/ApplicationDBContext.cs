@@ -86,9 +86,9 @@ namespace SportsInDAL.Data.DBContexts
             base.OnModelCreating(builder);
             builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
-            builder.Entity<AppUser>().OwnsOne(u => u.Name);
+            //builder.Entity<AppUser>().OwnsOne(u => u.Name);
 
-            DataSeeder.Seed(builder);
+           // DataSeeder.Seed(builder);
 
         }
 
